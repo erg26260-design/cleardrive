@@ -1,0 +1,43 @@
+{
+  "name": "cleardrive",
+  "version": "1.0.7",
+  "description": "ClearDrive 净盘 - Windows C盘智能清理优化工具",
+  "main": "main.js",
+  "scripts": {
+    "start": "node scripts/build-windows-helper.js && electron .",
+    "build": "electron-builder --win --x64",
+    "portable": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.3.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.cleardrive.app",
+    "productName": "ClearDrive净盘",
+    "copyright": "ClearDrive 净盘",
+    "directories": { "output": "dist", "buildResources": "." },
+    "beforePack": "./scripts/build-windows-helper.js",
+    "extraResources": [{"from": "build/release/cleardrive-windows.exe", "to": "cleardrive-windows.exe"}],
+    "files": ["main.js", "preload.js", "src/main/**/*", "src/renderer/**/*", "原型设计/logo.ico"],
+    "win": {
+      "icon": "原型设计/logo.ico",
+      "requestedExecutionLevel": "requireAdministrator",
+      "target": [
+        { "target": "portable", "arch": ["x64"] },
+        { "target": "nsis", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "ClearDrive净盘",
+      "packElevateHelper": false
+    },
+    "portable": {
+      "artifactName": "ClearDrive净盘-v${version}-portable.exe",
+      "requestExecutionLevel": "admin"
+    }
+  }
+}

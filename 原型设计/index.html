@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>ClearDrive 净盘 · Windows 客户端原型</title>
+<style>
+  /* ============ Windows 11 Fluent 设计令牌 ============ */
+  :root{
+    --desktop:#1b1a2e;
+    --window:#f3f3f5;
+    --surface:#ffffff;
+    --mica:rgba(249,249,251,.85);
+    --border:#e0e0e6; --border-strong:#cfcfd8;
+    --text:#1b1b1f; --text-2:#5c5c66; --text-3:#8a8a95;
+    --accent:#4f46e5; --accent-hover:#4338ca; --accent-pressed:#3730a3;
+    --accent-soft:#eef0ff;
+    --cyan:#0e7490; --success:#107c10; --warning:#c19c00; --danger:#c42b1c;
+    --titlebar-h:46px; --statusbar-h:34px;
+    --radius-win:10px; --radius-card:8px; --radius-ctl:5px;
+    --shadow-win:0 24px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08);
+    --shadow-card:0 1px 2px rgba(0,0,0,.05);
+    --font:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",system-ui,sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    font-family:var(--font);color:var(--text);font-size:13px;
+    background:
+      radial-gradient(1200px 700px at 15% 0%,#2d2a55 0%,transparent 55%),
+      radial-gradient(1000px 600px at 90% 100%,#14345e 0%,transparent 50%),
+      var(--desktop);
+    display:flex;align-items:center;justify-content:center;overflow:hidden;
+  }
+
+  /* ============ 桌面窗口（模拟 Electron BrowserWindow） ============ */
+  .window{
+    width:min(1280px,96vw);height:min(800px,94vh);
+    background:var(--window);border-radius:var(--radius-win);
+    box-shadow:var(--shadow-win);
+    display:flex;flex-direction:column;overflow:hidden;position:relative;
+  }
+  /* 标题栏（可拖拽区域） */
+  .titlebar{
+    height:var(--titlebar-h);flex-shrink:0;display:flex;align-items:center;
+    background:var(--mica);backdrop-filter:blur(20px);
+    -webkit-app-region:drag;user-select:none;position:relative;z-index:10;
+    border-bottom:1px solid var(--border);
+  }
+  .titlebar .app-icon{width:20px;height:20px;border-radius:5px;margin:0 10px 0 14px}
+  .titlebar .app-title{font-size:12.5px;font-weight:600}
+  .titlebar .app-ver{font-size:11px;color:var(--text-3);margin-left:8px;font-weight:400}
+  .win-controls{margin-left:auto;display:flex;height:100%;-webkit-app-region:no-drag}
+  .win-btn{width:46px;height:100%;border:none;background:transparent;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;color:var(--text-2);transition:.12s}
+  .win-btn:hover{background:rgba(0,0,0,.06)}
+  .win-btn.close:hover{background:#e81123;color:#fff}
+  .win-btn svg{width:11px;height:11px}
+
+  .shell{flex:1;display:flex;min-height:0}
+
+  /* ============ 侧边导航（Mica 亚克力） ============ */
+  .sidebar{
+    width:220px;flex-shrink:0;background:var(--mica);backdrop-filter:blur(24px);
+    border-right:1px solid var(--border);display:flex;flex-direction:column;
+  }
+  .nav{flex:1;padding:10px 8px;overflow-y:auto}
+  .nav-label{font-size:11px;color:var(--text-3);padding:12px 12px 4px;letter-spacing:.4px}
+  .nav-item{
+    display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:var(--radius-ctl);
+    cursor:pointer;font-size:13px;color:var(--text-2);position:relative;margin-bottom:1px;user-select:none;
+  }
+  .nav-item svg{width:16px;height:16px;flex-shrink:0;opacity:.85}
+  .nav-item:hover{background:rgba(0,0,0,.05);color:var(--text)}
+  .nav-item.active{background:#fff;color:var(--text);font-weight:600;box-shadow:var(--shadow-card)}
+  .nav-item.active::before{
+    content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--accent);
+  }
+  .nav-badge{margin-left:auto;font-size:10.5px;background:var(--accent);color:#fff;
+    border-radius:9px;padding:1px 6px;font-weight:600}
+  .sidebar-foot{padding:10px 14px;border-top:1px solid var(--border);font-size:11px;color:var(--text-3);
+    display:flex;align-items:center;gap:8px}
+  .pulse{width:7px;height:7px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px rgba(16,124,16,.15)}
+
+  /* ============ 内容区 ============ */
+  .main{flex:1;display:flex;flex-direction:column;min-width:0}
+  .page-head{
+    padding:16px 24px 12px;flex-shrink:0;display:flex;align-items:flex-end;justify-content:space-between;
+    background:var(--window);
+  }
+  .page-head h1{font-size:20px;font-weight:650;letter-spacing:.2px}
+  .page-head .crumb{font-size:11.5px;color:var(--text-3);margin-top:3px}
+  .head-actions{display:flex;gap:8px}
+  .content{flex:1;overflow-y:auto;padding:4px 24px 20px}
+  .page{display:none;animation:fade .18s ease}
+  .page.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  /* 状态栏 */
+  .statusbar{
+    height:var(--statusbar-h);flex-shrink:0;background:var(--mica);backdrop-filter:blur(20px);
+    border-top:1px solid var(--border);display:flex;align-items:center;gap:18px;
+    padding:0 16px;font-size:11.5px;color:var(--text-2);
+  }
+  .statusbar .sp{flex:1}
+  .statusbar b{font-variant-numeric:tabular-nums}
+
+  /* ============ Fluent 控件 ============ */
+  .btn{
+    display:inline-flex;align-items:center;gap:6px;padding:6px 16px;border-radius:var(--radius-ctl);
+    border:1px solid var(--border-strong);font-family:var(--font);font-size:12.5px;font-weight:600;
+    cursor:pointer;transition:.1s;background:var(--surface);color:var(--text);
+  }
+  .btn:hover{background:#f7f7fa}
+  .btn:active{transform:scale(.98)}
+  .btn-accent{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn-accent:hover{background:var(--accent-hover)}
+  .btn-accent:active{background:var(--accent-pressed)}
+  .btn-danger{background:#fdf3f2;color:var(--danger);border-color:#f0c5c0}
+  .btn-danger:hover{background:#fce9e7}
+  .btn-sm{padding:4px 11px;font-size:11.5px}
+  .btn:disabled{opacity:.55;cursor:default;transform:none}
+  .card{
+    background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);
+    box-shadow:var(--shadow-card);padding:18px;
+  }
+  .grid{display:grid;gap:14px}
+  .badge{display:inline-flex;align-items:center;padding:1.5px 8px;border-radius:10px;font-size:11px;font-weight:600}
+  .b-green{background:#dff6dd;color:#107c10}.b-red{background:#fde7e9;color:#c42b1c}
+  .b-yellow{background:#fff4ce;color:#8a6d00}.b-blue{background:#e8f1fd;color:#0f6cbd}.b-gray{background:#f0f0f2;color:#616161}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{text-align:left;padding:7px 12px;color:var(--text-3);font-weight:600;font-size:11.5px;
+    border-bottom:1px solid var(--border);white-space:nowrap;background:#fafafc}
+  td{padding:9px 12px;border-bottom:1px solid #f3f3f6;color:var(--text-2)}
+  tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:#f8f9fd}
+  .chk{width:15px;height:15px;accent-color:var(--accent);cursor:pointer}
+  .bar{height:6px;border-radius:3px;background:#ededef;overflow:hidden}
+  .bar>i{display:block;height:100%;border-radius:3px}
+  .section-title{font-size:14px;font-weight:650;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .muted{color:var(--text-3);font-size:11.5px}
+  .mono{font-family:"Cascadia Mono",Consolas,monospace}
+
+  /* 仪表盘 */
+  .dash-grid{grid-template-columns:320px 1fr}
+  .gauge-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .gauge{position:relative;width:180px;height:180px}
+  .gauge svg{transform:rotate(-90deg)}
+  .gauge-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .gauge-center .pct{font-size:30px;font-weight:700}
+  .gauge-center .lbl{font-size:11px;color:var(--text-3)}
+  .stat-row{display:flex;gap:10px;margin-top:14px;width:100%}
+  .mini-stat{flex:1;background:#f8f8fb;border:1px solid var(--border);border-radius:6px;padding:9px 10px;text-align:center}
+  .mini-stat b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+  .mini-stat span{font-size:10.5px;color:var(--text-3)}
+  .cat-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f5f5f8}
+  .cat-row:last-child{border:none}
+  .dot{width:9px;height:9px;border-radius:2px;flex-shrink:0}
+  .cat-name{width:80px;font-size:12.5px;color:var(--text-2)}
+  .cat-bar{flex:1}
+  .cat-size{width:72px;text-align:right;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+  .health{display:flex;align-items:center;gap:14px}
+  .health-score{width:58px;height:58px;border-radius:50%;background:conic-gradient(#c19c00 0 62%,#eeeef2 62% 100%);
+    display:flex;align-items:center;justify-content:center}
+  .health-score i{width:46px;height:46px;background:#fff;border-radius:50%;display:flex;align-items:center;
+    justify-content:center;font-style:normal;font-size:17px;font-weight:700}
+  .quick-actions{display:flex;gap:10px;flex-wrap:wrap}
+  .qa{flex:1;min-width:120px;padding:12px;border-radius:var(--radius-card);border:1px solid var(--border);
+    background:#fbfbfd;cursor:pointer;transition:.12s;text-align:left;font-family:var(--font)}
+  .qa:hover{border-color:var(--accent);background:#fff;box-shadow:0 2px 10px rgba(79,70,229,.12)}
+  .qa .t{font-size:13px;font-weight:650;margin:7px 0 2px}
+  .qa .d{font-size:11px;color:var(--text-3)}
+  .qa .ico{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px}
+
+  /* 筛选 chips → Fluent pivot */
+  .chips{display:flex;gap:4px;flex-wrap:wrap}
+  .chip{padding:5px 13px;border-radius:var(--radius-ctl);border:1px solid transparent;background:transparent;
+    font-size:12px;color:var(--text-2);cursor:pointer;transition:.12s;user-select:none;font-family:var(--font)}
+  .chip:hover{background:rgba(0,0,0,.05)}
+  .chip.active{background:#fff;border-color:var(--border-strong);color:var(--accent);font-weight:650;box-shadow:var(--shadow-card)}
+
+  /* 重复文件 */
+  .dup-group{border:1px solid var(--border);border-radius:var(--radius-card);margin-bottom:10px;overflow:hidden;background:#fff}
+  .dup-head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#fafafc;font-size:12.5px;border-bottom:1px solid var(--border)}
+  .dup-head .hash{font-family:Consolas,monospace;font-size:11px;color:var(--text-3)}
+  .dup-item{display:flex;align-items:center;gap:11px;padding:8px 14px;border-top:1px solid #f4f4f7;font-size:12px}
+  .dup-item .path{color:var(--text-3);font-size:11px}
+
+  /* 垃圾清理 */
+  .clean-item{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid #f5f5f8}
+  .clean-item:last-child{border:none}
+  .clean-ico{width:34px;height:34px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:15px}
+  .clean-info{flex:1}
+  .clean-info .t{font-size:12.5px;font-weight:600}
+  .clean-info .d{font-size:11px;color:var(--text-3);margin-top:1px}
+  .clean-size{font-size:13px;font-weight:700;width:84px;text-align:right;font-variant-numeric:tabular-nums}
+  .progress{height:5px;border-radius:3px;background:#ededef;overflow:hidden;margin-top:10px}
+  .progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#06b6d4,var(--accent));transition:width .2s}
+  .clean-foot{display:flex;justify-content:space-between;align-items:center;padding-top:14px;margin-top:4px;border-top:1px solid var(--border)}
+  .clean-total b{font-size:20px;color:var(--accent)}
+
+  /* 迁移 */
+  .mig-grid{grid-template-columns:repeat(2,1fr)}
+  .mig-card{display:flex;flex-direction:column;gap:10px}
+  .mig-top{display:flex;align-items:center;gap:11px}
+  .mig-ico{width:38px;height:38px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+    color:#fff;font-size:16px;font-weight:700;flex-shrink:0}
+  .mig-path{font-family:Consolas,monospace;font-size:11px;background:#f7f7fa;border:1px solid var(--border);
+    border-radius:var(--radius-ctl);padding:7px 10px;color:var(--text-2);display:flex;align-items:center;gap:8px}
+  .arrow{color:var(--text-3);text-align:center;font-size:13px;line-height:1}
+  .switch{position:relative;width:36px;height:20px;background:#c8c8d0;border-radius:10px;cursor:pointer;transition:.18s;flex-shrink:0}
+  .switch::after{content:"";position:absolute;top:2.5px;left:3px;width:15px;height:15px;border-radius:50%;background:#fff;transition:.18s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .switch.on{background:var(--accent)}
+  .switch.on::after{left:18px}
+  .opt-row{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text-2)}
+
+  /* 报告 */
+  .stat-cards{grid-template-columns:repeat(4,1fr)}
+  .stat-card{text-align:center;padding:18px 10px}
+  .stat-card .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+  .stat-card .k{font-size:11px;color:var(--text-3);margin-top:3px}
+  .timeline{position:relative;padding-left:20px}
+  .timeline::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:2px;background:#e4e4ea}
+  .tl-item{position:relative;padding:6px 0 6px 8px;font-size:12.5px;color:var(--text-2)}
+  .tl-item::before{content:"";position:absolute;left:-19px;top:11px;width:9px;height:9px;border-radius:50%;
+    background:var(--accent);border:2px solid #fff;box-shadow:0 0 0 2px #e4e4ea}
+  .tl-item .time{font-size:10.5px;color:var(--text-3);font-variant-numeric:tabular-nums}
+  .reco{display:flex;gap:11px;padding:11px 0;border-bottom:1px solid #f5f5f8;align-items:flex-start}
+  .reco:last-child{border:none}
+  .reco .n{width:20px;height:20px;border-radius:50%;background:var(--accent-soft);color:var(--accent);
+    font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+
+  .note{display:flex;gap:9px;background:#fff4ce;border:1px solid #eed68a;border-radius:var(--radius-ctl);
+    padding:10px 13px;font-size:12px;color:#6b5b12;align-items:flex-start}
+  .note.blue{background:#e8f1fd;border-color:#b3d3f5;color:#0f4c8a}
+  #toast{position:absolute;bottom:46px;left:50%;transform:translateX(-50%) translateY(16px);
+    background:#2b2b31;color:#fff;padding:9px 20px;border-radius:var(--radius-ctl);font-size:12.5px;
+    opacity:0;transition:.25s;pointer-events:none;z-index:99;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+  #toast.show{opacity:1;transform:translateX(-50%)}
+  ::-webkit-scrollbar{width:11px;height:11px}
+  ::-webkit-scrollbar-thumb{background:#c6c6cf;border-radius:6px;border:3px solid transparent;background-clip:content-box}
+  ::-webkit-scrollbar-thumb:hover{background:#a9a9b4;border:3px solid transparent;background-clip:content-box}
+  ::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+
+<!-- ================= 窗口 ================= -->
+<div class="window">
+
+  <!-- 自定义标题栏（Electron frame:false + titleBarStyle） -->
+  <div class="titlebar">
+    <img class="app-icon" src="../assets/logo.png" alt="" onerror="this.style.visibility='hidden'">
+    <span class="app-title">ClearDrive 净盘</span>
+    <span class="app-ver">v0.1.0 · 原型预览</span>
+    <div class="win-controls">
+      <button class="win-btn" title="最小化" onclick="toast('最小化到系统托盘（原型示意）')">
+        <svg viewBox="0 0 12 12"><line x1="1" y1="6" x2="11" y2="6" stroke="currentColor" stroke-width="1.2"/></svg>
+      </button>
+      <button class="win-btn" title="最大化" onclick="toggleMax()">
+        <svg viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.2" rx="1"/></svg>
+      </button>
+      <button class="win-btn close" title="关闭" onclick="toast('关闭时将最小化到托盘，可在设置中更改')">
+        <svg viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" stroke-width="1.2"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="shell">
+    <!-- 侧边导航 -->
+    <aside class="sidebar">
+      <nav class="nav">
+        <div class="nav-label">总览</div>
+        <div class="nav-item active" data-page="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>总览面板</div>
+        <div class="nav-label">空间分析</div>
+        <div class="nav-item" data-page="disk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.5 3.5"/></svg>磁盘空间分析</div>
+        <div class="nav-item" data-page="bigfile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M13 2v7h7"/></svg>大文件分析<span class="nav-badge">47</span></div>
+        <div class="nav-item" data-page="dup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 3H5a2 2 0 0 0-2 2v11"/></svg>重复文件<span class="nav-badge">23</span></div>
+        <div class="nav-item" data-page="apps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>软件管理</div>
+        <div class="nav-label">清理与迁移</div>
+        <div class="nav-item" data-page="clean"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 11l-7-8-7 8"/><path d="M5 21h14M12 3v13"/></svg>垃圾清理</div>
+        <div class="nav-item" data-page="migrate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/><path d="M5 4v16" opacity=".4"/></svg>数据目录迁移</div>
+        <div class="nav-label">结果</div>
+        <div class="nav-item" data-page="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>清理报告</div>
+        <div class="nav-item" data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>设置与白名单</div>
+      </nav>
+      <div class="sidebar-foot"><span class="pulse"></span>后台监控已启用</div>
+    </aside>
+
+    <!-- 主区域 -->
+    <div class="main">
+      <div class="page-head">
+        <div><h1 id="pageTitle">总览面板</h1><div class="crumb" id="pageCrumb">系统 C 盘 · Windows 11 专业版 23H2</div></div>
+        <div class="head-actions">
+          <button class="btn btn-sm">⟳ 重新扫描</button>
+          <button class="btn btn-accent btn-sm" onclick="gotoPage('clean')">⚡ 一键清理</button>
+        </div>
+      </div>
+
+      <div class="content">
+
+        <!-- ========== 总览 ========== -->
+        <div class="page active" id="page-dashboard">
+          <div class="grid dash-grid">
+            <div class="card gauge-wrap">
+              <div class="gauge">
+                <svg width="180" height="180" viewBox="0 0 200 200">
+                  <circle cx="100" cy="100" r="84" fill="none" stroke="#eeeef2" stroke-width="15"/>
+                  <circle cx="100" cy="100" r="84" fill="none" stroke="url(#gg)" stroke-width="15" stroke-linecap="round"
+                          stroke-dasharray="527.8" stroke-dashoffset="200.6"/>
+                  <defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#c19c00"/><stop offset="1" stop-color="#c42b1c"/></linearGradient></defs>
+                </svg>
+                <div class="gauge-center"><div class="pct">62%</div><div class="lbl">C 盘已用</div></div>
+              </div>
+              <div class="stat-row">
+                <div class="mini-stat"><b>186 GB</b><span>已使用</span></div>
+                <div class="mini-stat"><b style="color:var(--success)">113 GB</b><span>可用</span></div>
+                <div class="mini-stat"><b>299 GB</b><span>总容量</span></div>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div class="card">
+                <div class="section-title">磁盘健康评分</div>
+                <div class="health">
+                  <div class="health-score"><i>62</i></div>
+                  <div>
+                    <div style="font-size:13.5px;font-weight:600">状态一般，建议清理</div>
+                    <div class="muted" style="margin-top:3px">检测到 <b style="color:var(--danger)">12.4 GB</b> 可清理垃圾 · <b style="color:var(--warning)">3 款</b> 超 180 天未用软件 · <b style="color:var(--cyan)">8.6 GB</b> 聊天数据可迁移</div>
+                  </div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="section-title">快捷操作</div>
+                <div class="quick-actions">
+                  <button class="qa" onclick="gotoPage('clean')"><div class="ico" style="background:linear-gradient(135deg,#06b6d4,#3b82f6)">🧹</div><div class="t">一键清理</div><div class="d">释放约 12.4 GB</div></button>
+                  <button class="qa" onclick="gotoPage('bigfile')"><div class="ico" style="background:linear-gradient(135deg,#8b5cf6,#6366f1)">📦</div><div class="t">大文件</div><div class="d">47 个 &gt; 500MB</div></button>
+                  <button class="qa" onclick="gotoPage('dup')"><div class="ico" style="background:linear-gradient(135deg,#f59e0b,#f97316)">👯</div><div class="t">重复文件</div><div class="d">可回收 3.2 GB</div></button>
+                  <button class="qa" onclick="gotoPage('migrate')"><div class="ico" style="background:linear-gradient(135deg,#10b981,#059669)">🚚</div><div class="t">数据迁移</div><div class="d">微信/QQ → D 盘</div></button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card" style="margin-top:14px">
+            <div class="section-title">C 盘空间构成</div>
+            <div class="cat-row"><span class="dot" style="background:#6366f1"></span><span class="cat-name">用户数据</span><div class="bar cat-bar"><i style="width:38%;background:#6366f1"></i></div><span class="cat-size">71.2 GB</span></div>
+            <div class="cat-row"><span class="dot" style="background:#06b6d4"></span><span class="cat-name">已装软件</span><div class="bar cat-bar"><i style="width:29%;background:#06b6d4"></i></div><span class="cat-size">53.8 GB</span></div>
+            <div class="cat-row"><span class="dot" style="background:#94a3b8"></span><span class="cat-name">系统文件</span><div class="bar cat-bar"><i style="width:19%;background:#94a3b8"></i></div><span class="cat-size">36.4 GB</span></div>
+            <div class="cat-row"><span class="dot" style="background:#f59e0b"></span><span class="cat-name">缓存垃圾</span><div class="bar cat-bar"><i style="width:7%;background:#f59e0b"></i></div><span class="cat-size">12.4 GB</span></div>
+            <div class="cat-row"><span class="dot" style="background:#10b981"></span><span class="cat-name">其他</span><div class="bar cat-bar"><i style="width:7%;background:#10b981"></i></div><span class="cat-size">12.2 GB</span></div>
+          </div>
+        </div>
+
+        <!-- ========== 磁盘空间分析 ========== -->
+        <div class="page" id="page-disk">
+          <div class="card">
+            <div class="section-title">目录占用 TOP 10 <span class="muted" style="font-weight:400">（按大小降序，可逐层下钻）</span></div>
+            <table>
+              <thead><tr><th style="width:34px">#</th><th>目录路径</th><th style="width:200px">占用比例</th><th style="width:90px">大小</th><th style="width:80px">操作</th></tr></thead>
+              <tbody id="diskTbody"></tbody>
+            </table>
+          </div>
+          <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:14px">
+            <div class="card">
+              <div class="section-title">文件类型分布</div>
+              <div class="cat-row"><span class="dot" style="background:#6366f1"></span><span class="cat-name">视频</span><div class="bar cat-bar"><i style="width:64%;background:#6366f1"></i></div><span class="cat-size">48.1 GB</span></div>
+              <div class="cat-row"><span class="dot" style="background:#06b6d4"></span><span class="cat-name">图片</span><div class="bar cat-bar"><i style="width:33%;background:#06b6d4"></i></div><span class="cat-size">24.6 GB</span></div>
+              <div class="cat-row"><span class="dot" style="background:#8b5cf6"></span><span class="cat-name">文档</span><div class="bar cat-bar"><i style="width:21%;background:#8b5cf6"></i></div><span class="cat-size">15.9 GB</span></div>
+              <div class="cat-row"><span class="dot" style="background:#f59e0b"></span><span class="cat-name">压缩包</span><div class="bar cat-bar"><i style="width:15%;background:#f59e0b"></i></div><span class="cat-size">11.2 GB</span></div>
+              <div class="cat-row"><span class="dot" style="background:#10b981"></span><span class="cat-name">音频</span><div class="bar cat-bar"><i style="width:9%;background:#10b981"></i></div><span class="cat-size">6.8 GB</span></div>
+            </div>
+            <div class="card">
+              <div class="section-title">增长趋势 <span class="muted" style="font-weight:400">近 30 天</span></div>
+              <svg viewBox="0 0 400 170" style="width:100%">
+                <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f46e5" stop-opacity=".22"/><stop offset="1" stop-color="#4f46e5" stop-opacity="0"/></linearGradient></defs>
+                <path d="M0 122 C40 115 70 110 100 103 S160 90 200 82 S280 62 330 49 S380 38 400 34 L400 170 L0 170 Z" fill="url(#area)"/>
+                <path d="M0 122 C40 115 70 110 100 103 S160 90 200 82 S280 62 330 49 S380 38 400 34" fill="none" stroke="#4f46e5" stroke-width="2.5"/>
+                <text x="4" y="138" font-size="10" fill="#8a8a95">11/01 · 174GB</text>
+                <text x="326" y="28" font-size="10" fill="#4f46e5" font-weight="700">11/30 · 186GB</text>
+              </svg>
+              <div class="muted" style="margin-top:4px">30 天增长 <b style="color:var(--danger)">+12 GB</b>，按此速度约 <b>4.5 个月</b>后写满 C 盘</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== 大文件分析 ========== -->
+        <div class="page" id="page-bigfile">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:10px">
+              <div class="chips" id="bigfileChips">
+                <span class="chip active" data-min="100">&gt; 100 MB（126）</span>
+                <span class="chip" data-min="500">&gt; 500 MB（47）</span>
+                <span class="chip" data-min="1024">&gt; 1 GB（19）</span>
+                <span class="chip" data-min="5120">&gt; 5 GB（4）</span>
+              </div>
+              <div class="muted">共 <b id="bfCount">126</b> 个文件 · 合计 <b id="bfTotal">86.3 GB</b></div>
+            </div>
+            <table>
+              <thead><tr><th style="width:32px"><input type="checkbox" class="chk" id="bfAll"></th><th>文件名</th><th>路径</th><th>类型</th><th>修改时间</th><th style="width:84px">大小</th><th style="width:60px">操作</th></tr></thead>
+              <tbody id="bfTbody"></tbody>
+            </table>
+            <div class="clean-foot">
+              <div class="muted">已选 <b id="bfSel">0</b> 项 · <b id="bfSelSize">0 MB</b>　<span class="badge b-yellow">⚠ 删除前请确认文件不再需要</span></div>
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-sm">📂 打开所在目录</button>
+                <button class="btn btn-danger btn-sm" onclick="toast('已移入回收站（可还原）')">🗑 移入回收站</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== 重复文件 ========== -->
+        <div class="page" id="page-dup">
+          <div class="note blue" style="margin-bottom:14px">🔍 采用 <b>大小 + MD5 哈希</b> 双重比对，内容完全一致才判定为重复；默认保留"最新修改"的一份，其余移入回收站。</div>
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+              <div class="section-title" style="margin:0">发现 23 组重复 · 可回收 <b style="color:var(--success)">3.2 GB</b></div>
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-sm" onclick="smartSelect()">✨ 智能选择（保留最新）</button>
+                <button class="btn btn-danger btn-sm" onclick="toast('已清理 18 个重复文件，释放 3.2 GB')">🗑 清理所选</button>
+              </div>
+            </div>
+            <div id="dupList"></div>
+          </div>
+        </div>
+
+        <!-- ========== 软件管理 ========== -->
+        <div class="page" id="page-apps">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+              <div class="section-title" style="margin:0">已安装 87 款软件 · 按"最近使用"排序</div>
+              <div class="chips"><span class="chip active">全部</span><span class="chip">180 天未用（3）</span><span class="chip">90 天未用（11）</span></div>
+            </div>
+            <table>
+              <thead><tr><th style="width:32px"><input type="checkbox" class="chk"></th><th>软件</th><th>大小</th><th>安装时间</th><th>最近使用</th><th>使用频率</th><th>建议</th><th style="width:76px">操作</th></tr></thead>
+              <tbody id="appTbody"></tbody>
+            </table>
+          </div>
+          <div class="note" style="margin-top:12px">🛡 卸载前自动创建<b>系统还原点</b>；标注"系统组件"的软件不提供卸载入口，防止误删。</div>
+        </div>
+
+        <!-- ========== 垃圾清理 ========== -->
+        <div class="page" id="page-clean">
+          <div class="grid" style="grid-template-columns:1.5fr 1fr">
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+                <div class="section-title" style="margin:0">扫描结果</div>
+                <button class="btn btn-accent btn-sm" id="scanBtn" onclick="runScan()">▶ 重新扫描</button>
+              </div>
+              <div class="progress"><i id="scanBar"></i></div>
+              <div class="muted" id="scanText" style="margin-top:5px">上次扫描：今天 10:32 · 耗时 8.6 秒</div>
+              <div style="margin-top:8px" id="cleanList"></div>
+              <div class="clean-foot">
+                <div class="clean-total muted">已选可释放<br><b id="cleanTotal">9.1 GB</b></div>
+                <div style="display:flex;gap:8px">
+                  <button class="btn btn-sm">仅安全项</button>
+                  <button class="btn btn-accent" onclick="doClean()">🧹 立即清理</button>
+                </div>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div class="card">
+                <div class="section-title">🛡 安全保障</div>
+                <div class="opt-row" style="padding:6px 0"><span>清理前创建系统还原点</span><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
+                <div class="opt-row" style="padding:6px 0"><span>文件先移入回收站（7 天缓冲）</span><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
+                <div class="opt-row" style="padding:6px 0"><span>跳过白名单目录</span><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
+                <div class="opt-row" style="padding:6px 0"><span>每周日 20:00 自动扫描提醒</span><div class="switch" onclick="this.classList.toggle('on')"></div></div>
+              </div>
+              <div class="card">
+                <div class="section-title">本次清理预览</div>
+                <div class="muted" id="cleanPreview">选择清理项后，此处显示预计释放空间与涉及文件数量。</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== 数据目录迁移 ========== -->
+        <div class="page" id="page-migrate">
+          <div class="note" style="margin-bottom:14px">⚠️ 迁移采用「复制 → 校验 → 创建目录联接(Junction) → 删除源」四步流程，应用无感知；迁移前自动备份，可随时<b>一键还原</b>。请确保目标磁盘剩余空间 ≥ 迁移数据的 1.2 倍。</div>
+          <div class="grid mig-grid" id="migGrid"></div>
+        </div>
+
+        <!-- ========== 清理报告 ========== -->
+        <div class="page" id="page-report">
+          <div class="grid stat-cards">
+            <div class="card stat-card"><div class="v" style="color:var(--success)">15.6 GB</div><div class="k">本次共释放空间</div></div>
+            <div class="card stat-card"><div class="v" style="color:var(--accent)">2,847</div><div class="k">清理文件数</div></div>
+            <div class="card stat-card"><div class="v" style="color:var(--cyan)">8.6 GB</div><div class="k">迁移至 D 盘</div></div>
+            <div class="card stat-card"><div class="v">62 → 91</div><div class="k">磁盘健康评分</div></div>
+          </div>
+          <div class="grid" style="grid-template-columns:1.2fr 1fr;margin-top:14px">
+            <div class="card">
+              <div class="section-title">🕐 本次操作时间线</div>
+              <div class="timeline">
+                <div class="tl-item"><span class="time">10:31:52</span><br>创建系统还原点「ClearDrive-20261130」</div>
+                <div class="tl-item"><span class="time">10:32:11</span><br>全盘扫描完成（8.6 秒，扫描 214 万文件）</div>
+                <div class="tl-item"><span class="time">10:35:47</span><br>清理系统缓存、过期安装包等 · 释放 <b>7.0 GB</b></div>
+                <div class="tl-item"><span class="time">10:38:02</span><br>清理 18 个重复文件 · 释放 <b>3.2 GB</b></div>
+                <div class="tl-item"><span class="time">10:41:36</span><br>卸载 2 款超 180 天未使用软件 · 释放 <b>5.4 GB</b></div>
+                <div class="tl-item"><span class="time">10:52:10</span><br>微信聊天数据迁移至 <span class="mono">D:\ChatData\WeChat</span> · 腾出 <b>8.6 GB</b></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="section-title">💡 后续建议</div>
+              <div class="reco"><span class="n">1</span><div><b>开启每周自动扫描</b><br><span class="muted">按当前增长速度，建议每周清理一次缓存</span></div></div>
+              <div class="reco"><span class="n">2</span><div><b>将 QQ / 钉钉数据也迁移到 D 盘</b><br><span class="muted">预计还可腾出 4.2 GB</span></div></div>
+              <div class="reco"><span class="n">3</span><div><b>把「下载」目录默认位置改为 D 盘</b><br><span class="muted">从源头减少 C 盘堆积（系统设置可改）</span></div></div>
+              <div class="reco"><span class="n">4</span><div><b>审视 4 个 &gt;5GB 的大文件</b><br><span class="muted">均为 2024 年的视频素材，建议归档至移动硬盘</span></div></div>
+              <div class="reco"><span class="n">5</span><div><b>回收站 7 天后自动清空</b><br><span class="muted">本次清理文件暂存回收站，确认无误后自动彻底删除</span></div></div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+            <button class="btn" onclick="toast('报告已导出 PDF')">📄 导出 PDF 报告</button>
+            <button class="btn" onclick="toast('报告已复制到剪贴板')">📋 复制摘要</button>
+          </div>
+        </div>
+
+        <!-- ========== 设置与白名单 ========== -->
+        <div class="page" id="page-settings">
+          <div class="grid" style="grid-template-columns:1fr 1fr">
+            <div class="card">
+              <div class="section-title">🛡 清理白名单 <span class="muted" style="font-weight:400">以下路径永不扫描/清理</span></div>
+              <table>
+                <tbody>
+                  <tr><td class="mono" style="font-size:11.5px">C:\Users\me\Documents\工作合同</td><td style="width:56px;text-align:right"><button class="btn btn-sm">移除</button></td></tr>
+                  <tr><td class="mono" style="font-size:11.5px">C:\Users\me\Pictures\家庭照片</td><td style="text-align:right"><button class="btn btn-sm">移除</button></td></tr>
+                  <tr><td class="mono" style="font-size:11.5px">C:\Dev\project-backup</td><td style="text-align:right"><button class="btn btn-sm">移除</button></td></tr>
+                </tbody>
+              </table>
+              <button class="btn btn-sm" style="margin-top:10px">＋ 添加目录 / 文件</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div class="card">
+                <div class="section-title">⚙️ 常规设置</div>
+                <div class="opt-row" style="padding:7px 0"><span>开机自启动（后台驻留托盘）</span><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
+                <div class="opt-row" style="padding:7px 0"><span>C 盘剩余低于 20 GB 时提醒</span><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
+                <div class="opt-row" style="padding:7px 0"><span>每周日 20:00 自动扫描并提醒</span><div class="switch" onclick="this.classList.toggle('on')"></div></div>
+                <div class="opt-row" style="padding:7px 0"><span>回收站缓冲期（7 天）</span><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
+                <div class="opt-row" style="padding:7px 0"><span>关闭按钮最小化到托盘</span><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
+              </div>
+              <div class="card">
+                <div class="section-title">↩️ 还原点管理</div>
+                <table>
+                  <tbody>
+                    <tr><td class="mono" style="font-size:11.5px">ClearDrive-20261130</td><td class="muted">今天 10:31</td><td style="width:64px;text-align:right"><button class="btn btn-sm">还原</button></td></tr>
+                    <tr><td class="mono" style="font-size:11.5px">ClearDrive-20261123</td><td class="muted">11/23 20:04</td><td style="text-align:right"><button class="btn btn-sm">还原</button></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 状态栏 -->
+      <div class="statusbar">
+        <span>✓ 就绪</span>
+        <span>上次全盘扫描：今天 10:32</span>
+        <span class="sp"></span>
+        <span>C: 剩余 <b style="color:var(--success)">113 GB</b> / 299 GB</span>
+        <span>D: 剩余 <b>412 GB</b></span>
+        <span>v0.1.0</span>
+      </div>
+    </div>
+  </div>
+  <div id="toast"></div>
+</div>
+
+<script>
+/* ---------- 导航 ---------- */
+const titles={dashboard:['总览面板','系统 C 盘 · Windows 11 专业版 23H2'],disk:['磁盘空间分析','目录占用 · 文件类型 · 增长趋势'],bigfile:['大文件分析','按大小筛选 · 支持回收站缓冲'],dup:['重复文件','大小 + MD5 双重比对 · 智能保留'],apps:['软件管理','按最近使用排序 · 卸载前自动建还原点'],clean:['垃圾清理','缓存 / 过期安装包 / 日志 / 回收站'],migrate:['数据目录迁移','聊天数据迁移 D 盘 · Junction 无感知'],report:['清理报告','本次成果 · 后续建议'],settings:['设置与白名单','安全边界 · 自动任务 · 还原点']};
+function gotoPage(p){
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.page===p));
+  document.querySelectorAll('.page').forEach(pg=>pg.classList.toggle('active',pg.id==='page-'+p));
+  document.getElementById('pageTitle').textContent=titles[p][0];
+  document.getElementById('pageCrumb').textContent=titles[p][1];
+}
+document.querySelectorAll('.nav-item').forEach(n=>n.onclick=()=>gotoPage(n.dataset.page));
+
+/* 窗口最大化模拟 */
+let maximized=false;
+function toggleMax(){
+  const w=document.querySelector('.window');maximized=!maximized;
+  w.style.width=maximized?'100vw':'min(1280px,96vw)';
+  w.style.height=maximized?'100vh':'min(800px,94vh)';
+  w.style.borderRadius=maximized?'0':'10px';
+}
+
+/* ---------- 磁盘分析 ---------- */
+const dirs=[['C:\\Users\\me\\Videos',64,'42.6 GB'],['C:\\Users\\me\\AppData',52,'34.8 GB'],['C:\\Program Files',41,'27.5 GB'],['C:\\Windows',36,'24.1 GB'],['C:\\Users\\me\\Documents',28,'18.7 GB'],['C:\\Users\\me\\Downloads',22,'14.9 GB'],['C:\\Program Files (x86)',19,'12.8 GB'],['C:\\Users\\me\\Pictures',15,'10.2 GB'],['C:\\ProgramData',11,'7.4 GB'],['C:\\Users\\me\\Desktop',6,'4.1 GB']];
+document.getElementById('diskTbody').innerHTML=dirs.map((d,i)=>`<tr><td>${i+1}</td><td class="mono" style="font-size:11.5px">${d[0]}</td><td><div class="bar"><i style="width:${d[1]}%;background:linear-gradient(90deg,#6366f1,#06b6d4)"></i></div></td><td style="font-weight:600">${d[2]}</td><td><button class="btn btn-sm" onclick="toast('下钻查看子目录（原型示意）')">下钻</button></td></tr>`).join('');
+
+/* ---------- 大文件 ---------- */
+const bigfiles=[['2024年会录像-final.mp4','C:\\Users\\me\\Videos','视频','2024-12-28','6.8 GB',6800],['出差素材合集.zip','C:\\Users\\me\\Downloads','压缩包','2025-03-14','5.4 GB',5400],['Win11_23H2_镜像.iso','C:\\Users\\me\\Downloads','镜像','2025-06-02','5.2 GB',5200],['项目备份_20241001.rar','C:\\Users\\me\\Desktop','压缩包','2024-10-01','5.1 GB',5100],['产品演示录屏.mp4','C:\\Users\\me\\Videos','视频','2026-09-17','2.3 GB',2300],['design-assets.psd','C:\\Users\\me\\Documents','文档','2026-08-30','1.4 GB',1400],['虚拟机磁盘.vhdx','C:\\Users\\me\\VirtualMachines','虚拟盘','2026-11-02','18.0 GB',18000],['课程录像-第12讲.mp4','C:\\Users\\me\\Videos','视频','2026-05-11','980 MB',980]];
+let bfMin=100;
+function renderBigfiles(){
+  const list=bigfiles.filter(f=>f[5]>=bfMin);
+  document.getElementById('bfTbody').innerHTML=list.map(f=>`<tr><td><input type="checkbox" class="chk bfchk"></td><td style="font-weight:600;color:var(--text)">${f[0]}</td><td class="mono" style="font-size:11px;color:var(--text-3)">${f[1]}</td><td><span class="badge b-blue">${f[2]}</span></td><td class="muted">${f[3]}</td><td style="font-weight:700">${f[4]}</td><td><button class="btn btn-sm" onclick="toast('已打开所在目录')">📂</button></td></tr>`).join('');
+  document.getElementById('bfCount').textContent=list.length;
+  bindBfChecks();
+}
+document.querySelectorAll('#bigfileChips .chip').forEach(c=>c.onclick=()=>{
+  document.querySelectorAll('#bigfileChips .chip').forEach(x=>x.classList.remove('active'));
+  c.classList.add('active');bfMin=+c.dataset.min;renderBigfiles();
+});
+function bindBfChecks(){
+  document.querySelectorAll('.bfchk').forEach(c=>c.onchange=updateBfSel);
+  const all=document.getElementById('bfAll');
+  if(all)all.onchange=()=>{document.querySelectorAll('.bfchk').forEach(c=>c.checked=all.checked);updateBfSel();};
+}
+function updateBfSel(){
+  const rows=[...document.querySelectorAll('#bfTbody tr')];
+  let n=0;
+  rows.forEach(r=>{if(r.querySelector('.bfchk').checked){n++;}});
+  document.getElementById('bfSel').textContent=n;
+  document.getElementById('bfSelSize').textContent=n>0?(n*1.2).toFixed(1)+' GB':'0 MB';
+}
+renderBigfiles();
+
+/* ---------- 重复文件 ---------- */
+const dups=[
+ {name:'IMG_20240518_全家福.jpg',size:'4.2 MB',hash:'a3f5…9c2e',items:[['C:\\Users\\me\\Pictures\\2024','2024-05-18',true],['C:\\Users\\me\\Pictures\\相机导入','2024-05-20',false],['C:\\Users\\me\\Desktop\\待整理','2024-06-02',false]]},
+ {name:'产品需求文档-v3.docx',size:'1.8 MB',hash:'77b1…04da',items:[['C:\\Users\\me\\Documents\\工作','2026-10-30',true],['C:\\Users\\me\\Downloads','2026-10-30',false]]},
+ {name:'安装包_Office2021.exe',size:'886 MB',hash:'e0c4…b817',items:[['C:\\Users\\me\\Downloads','2025-04-11',true],['C:\\Users\\me\\Desktop\\安装包备份','2025-04-12',false]]}
+];
+document.getElementById('dupList').innerHTML=dups.map(g=>`<div class="dup-group">
+  <div class="dup-head"><span><b>${g.name}</b> · ${g.items.length} 份 · 每份 ${g.size}</span><span class="hash">MD5: ${g.hash}</span></div>
+  ${g.items.map(it=>`<div class="dup-item"><input type="checkbox" class="chk" ${it[2]?'':'checked'}><span style="flex:1">${g.name}<div class="path">${it[0]} · 修改于 ${it[1]}</div></span>${it[2]?'<span class="badge b-green">✓ 建议保留</span>':'<span class="badge b-gray">可清理</span>'}</div>`).join('')}
+</div>`).join('');
+function smartSelect(){toast('已按「保留最新一份」智能勾选')}
+
+/* ---------- 软件管理 ---------- */
+const apps=[['钉钉','2.1 GB','2025-02-10','2024-11-02','已 1 年未用','danger','建议卸载'],['旧版 PS 2021','3.3 GB','2024-06-18','2025-01-15','10 个月未用','danger','建议卸载'],['某视频播放器','860 MB','2025-08-22','2026-02-14','9 个月未用','yellow','可卸载'],['微信开发者工具','1.2 GB','2026-01-05','2026-09-28','2 个月未用','yellow','按需保留'],['VS Code','420 MB','2026-03-12','昨天','高频','green','保留'],['Edge 浏览器','780 MB','系统自带','今天','高频','gray','系统组件']];
+document.getElementById('appTbody').innerHTML=apps.map(a=>{
+  const action=a[6]==='系统组件'?'<span class="muted">—</span>':'<button class="btn btn-danger btn-sm" onclick="toast(\'已创建还原点并开始卸载\')">卸载</button>';
+  return `<tr><td><input type="checkbox" class="chk" ${a[5]==='danger'?'checked':''}></td><td style="font-weight:600;color:var(--text)">${a[0]}</td><td>${a[1]}</td><td class="muted">${a[2]}</td><td class="muted">${a[3]}</td><td>${a[4]}</td><td><span class="badge b-${a[5]}">${a[6]}</span></td><td>${action}</td></tr>`;
+}).join('');
+
+/* ---------- 垃圾清理 ---------- */
+const cleanItems=[
+ ['🗃','系统缓存','Windows 更新缓存 / 临时文件 / 缩略图缓存','4.6 GB',4600,'#6366f1',true],
+ ['🌐','浏览器缓存','Edge / Chrome 缓存与 Cookie（保留登录态）','2.8 GB',2800,'#06b6d4',true],
+ ['📦','过期安装包','Downloads 中 90 天前的 .exe / .msi 安装包','1.9 GB',1900,'#8b5cf6',true],
+ ['📋','系统日志与错误报告','事件日志 / 崩溃转储 / 诊断报告','0.9 GB',900,'#f59e0b',true],
+ ['🗑','回收站','30 天前删除的文件','1.7 GB',1700,'#64748b',false],
+ ['🎮','游戏平台缓存','Steam / Epic 着色器缓存','0.5 GB',500,'#10b981',false]
+];
+function renderClean(){
+  document.getElementById('cleanList').innerHTML=cleanItems.map(c=>`<div class="clean-item">
+    <input type="checkbox" class="chk cleanchk" data-size="${c[4]}" ${c[6]?'checked':''}>
+    <div class="clean-ico" style="background:${c[5]}18">${c[0]}</div>
+    <div class="clean-info"><div class="t">${c[1]}</div><div class="d">${c[2]}</div></div>
+    <div class="clean-size">${c[3]}</div></div>`).join('');
+  document.querySelectorAll('.cleanchk').forEach(c=>c.onchange=updateCleanTotal);
+  updateCleanTotal();
+}
+function updateCleanTotal(){
+  let s=0,n=0;
+  document.querySelectorAll('.cleanchk').forEach(c=>{if(c.checked){s+=+c.dataset.size;n++;}});
+  document.getElementById('cleanTotal').textContent=(s/1000).toFixed(1)+' GB';
+  document.getElementById('cleanPreview').innerHTML=n?`已选 <b>${n}</b> 类 · 约 <b>${(s*2140).toLocaleString()}</b> 个文件<br>预计释放 <b style="color:var(--success)">${(s/1000).toFixed(1)} GB</b><br><span class="badge b-green" style="margin-top:6px">✓ 全部为安全项，不影响系统与软件运行</span>`:'未选择清理项。';
+}
+function runScan(){
+  const bar=document.getElementById('scanBar'),txt=document.getElementById('scanText'),btn=document.getElementById('scanBtn');
+  btn.disabled=true;let p=0;
+  const steps=['正在扫描系统缓存…','正在分析浏览器缓存…','正在匹配过期安装包…','正在统计日志与回收站…'];
+  const timer=setInterval(()=>{p+=4;bar.style.width=Math.min(p,100)+'%';txt.textContent=steps[Math.floor(p/28)]||'即将完成…';
+    if(p>=100){clearInterval(timer);txt.textContent='扫描完成 · 耗时 8.6 秒 · 发现 12.4 GB 可清理';btn.disabled=false;toast('扫描完成 ✔');}
+  },90);
+}
+function doClean(){toast('已清理所选项目，释放 '+document.getElementById('cleanTotal').textContent);}
+renderClean();
+
+/* ---------- 数据迁移 ---------- */
+const migApps=[
+ ['微','linear-gradient(135deg,#10b981,#059669)','微信聊天数据','C:\\Users\\me\\Documents\\WeChat Files','6.2 GB','D:\\ChatData\\WeChat'],
+ ['Q','linear-gradient(135deg,#3b82f6,#2563eb)','QQ 聊天数据','C:\\Users\\me\\Documents\\Tencent Files','2.4 GB','D:\\ChatData\\QQ'],
+ ['钉','linear-gradient(135deg,#06b6d4,#0891b2)','钉钉工作数据','C:\\Users\\me\\Documents\\DingTalk','1.1 GB','D:\\ChatData\\DingTalk'],
+ ['🌐','linear-gradient(135deg,#8b5cf6,#7c3aed)','浏览器下载目录','C:\\Users\\me\\Downloads','14.9 GB','D:\\Downloads']
+];
+document.getElementById('migGrid').innerHTML=migApps.map(m=>`<div class="card mig-card">
+  <div class="mig-top"><div class="mig-ico" style="background:${m[1]}">${m[0]}</div>
+    <div><div style="font-weight:650">${m[2]}</div><div class="muted">可迁移 ${m[4]}</div></div>
+    <span class="badge b-yellow" style="margin-left:auto">占用 C 盘</span></div>
+  <div class="mig-path">📍 源：${m[3]}</div>
+  <div class="arrow">↓</div>
+  <div class="mig-path">🎯 目标：${m[5]}　<button class="btn btn-sm" style="margin-left:auto" onclick="toast('打开目录选择器（原型示意）')">更改</button></div>
+  <div class="opt-row"><span>迁移前完整备份</span><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
+  <div class="opt-row"><span>创建 Junction 目录联接（应用无感知）</span><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
+  <button class="btn btn-accent" style="width:100%" onclick="migrate(this,'${m[2]}')">🚚 开始迁移（约 ${Math.ceil(parseFloat(m[4])/0.8)} 分钟）</button>
+</div>`).join('');
+function migrate(btn,name){
+  btn.disabled=true;let p=0;
+  const t=setInterval(()=>{p+=10;btn.textContent=`迁移中 ${p}%…`;
+    if(p>=100){clearInterval(t);btn.textContent='✓ 已迁移 · 点击还原';btn.style.background='var(--success)';btn.style.borderColor='var(--success)';
+      btn.onclick=()=>toast(name+'已还原至 C 盘（原型示意）');toast(name+'迁移完成，Junction 已建立 ✔');}
+  },220);
+}
+
+/* ---------- Toast ---------- */
+let toastTimer;
+function toast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
+}
+</script>
+</body>
+</html>

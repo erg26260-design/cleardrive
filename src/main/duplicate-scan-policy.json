@@ -1,0 +1,31 @@
+{
+  "extensions": [
+    ".doc", ".docx", ".docm", ".dot", ".dotx", ".dotm", ".wps", ".odt", ".rtf",
+    ".xls", ".xlsx", ".xlsm", ".xlsb", ".xlt", ".xltx", ".xltm", ".et", ".ods", ".csv",
+    ".ppt", ".pptx", ".pptm", ".pps", ".ppsx", ".pot", ".potx", ".dps", ".odp",
+    ".pdf", ".txt", ".md", ".epub", ".mobi", ".azw", ".azw3",
+    ".mp4", ".mkv", ".avi", ".mov", ".wmv", ".m4v", ".flv", ".ts", ".m2ts", ".mts",
+    ".rm", ".rmvb", ".mpg", ".mpeg", ".webm", ".3gp", ".vob",
+    ".jpg", ".jpeg", ".jpe", ".png", ".apng", ".gif", ".bmp", ".webp", ".avif", ".heic",
+    ".heif", ".tif", ".tiff", ".svg", ".psd", ".dng", ".cr2", ".cr3", ".nef", ".arw", ".raf",
+    ".mp3", ".wav", ".flac", ".aac", ".ogg", ".opus", ".m4a", ".wma",
+    ".zip", ".rar", ".7z", ".tar", ".gz", ".tgz", ".bz2", ".tbz", ".tbz2",
+    ".xz", ".txz", ".zst", ".tzst", ".cab", ".iso",
+    ".exe", ".msi", ".msix", ".msixbundle", ".appx", ".appxbundle", ".apk", ".msp"
+  ],
+  "excludedDirectoryNames": [
+    "$recycle.bin", "system volume information", "windowsapps", "wpsystem", "xboxgames",
+    "appdata", "steamapps", "node_modules", "site-packages", ".venv", ".git", ".svn",
+    ".gradle", ".m2", ".nuget", ".npm", ".cache", "__pycache__", ".vscode", ".vscode-insiders",
+    ".vscode-server", ".cursor-server"
+  ],
+  "excludedDriveDirectories": [
+    "windows", "windows.old", "$windows.~bt", "$windows.~ws", "$winreagent",
+    "program files", "program files (x86)", "programdata", "recovery", "boot", "efi",
+    "perflogs", "msocache", "config.msi", "documents and settings", "onedrivetemp"
+  ],
+  "systemDirectoryVariables": [
+    "SystemRoot", "windir", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432",
+    "ProgramData", "LOCALAPPDATA", "APPDATA"
+  ]
+}

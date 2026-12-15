@@ -1,0 +1,2345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClearDrive 净盘</title>
+<style>
+/* ===== CSS VARIABLES — Candy Dopamine ===== */
+:root {
+  /* —— 奶油底色 —— */
+  --cream:#FBF5EE; --window:#FBF5EE; --surface:#FFFFFF; --surface-2:#FFF7EE; --surface-3:#FFF1F5;
+  /* —— 糖果色板 —— */
+  --strawberry:#FF6B9D; --tangerine:#FF9F45; --lemon:#FFC94D;
+  --mint:#2ED9B7; --blueberry:#4D96FF; --grape:#8B5CF6;
+  /* —— 品牌渐变 —— */
+  --grad-brand:linear-gradient(135deg,#FF6B9D 0%,#C46BE8 55%,#8B5CF6 100%);
+  --grad-pink:linear-gradient(135deg,#FF8AB5,#FF5C8A);
+  --grad-orange:linear-gradient(135deg,#FFB26B,#FF9F45);
+  --grad-mint:linear-gradient(135deg,#5CE0C0,#2ED9B7);
+  --grad-blue:linear-gradient(135deg,#7BB4FF,#4D96FF);
+  --grad-purple:linear-gradient(135deg,#B18CFF,#8B5CF6);
+  /* —— 语义色 —— */
+  --accent:#8B5CF6; --accent-hover:#7C3AED;
+  --accent-soft:#F1E9FF;
+  --success:#22C55E; --success-soft:#E5F9EC;
+  --warning:#FFB020; --warning-soft:#FFF4DC;
+  --danger:#FF5470;  --danger-soft:#FFE9ED;
+  --info:#4D96FF;    --info-soft:#E8F1FF;
+  /* —— 文本 —— */
+  --text:#3B3445; --text-2:#6E6678; --text-3:#A79DAF;
+  /* —— 边框 —— */
+  --border:rgba(139,92,246,.10); --border-strong:rgba(139,92,246,.20);
+  /* —— 圆角 —— */
+  --radius-window:22px; --radius-card:18px; --radius-ctrl:12px;
+  /* —— 阴影 —— */
+  --shadow-card:0 4px 18px rgba(139,92,246,.07),0 1px 3px rgba(139,92,246,.04);
+  --shadow-pop:0 10px 30px rgba(255,107,157,.22);
+  --shadow-glow:0 6px 20px rgba(255,107,157,.32);
+  /* —— 字体 —— */
+  --font:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
+  --transition:0.18s ease;
+  /* —— 兼容别名 —— */
+  --desktop:#F0E8DF; --mica:rgba(255,251,246,.82); --cyan:#4D96FF;
+}
+html.dark {
+  --window:#1C1828; --surface:#241E34; --surface-2:#2A2240; --surface-3:#2E1E30;
+  --border:rgba(139,92,246,.18); --border-strong:rgba(139,92,246,.30);
+  --text:#EDE8F5; --text-2:#B8B0CC; --text-3:#7B7090;
+  --accent-soft:#2A1E44;
+  --desktop:#14101E; --mica:rgba(28,24,40,.88);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font:13px var(--font);background:
+  radial-gradient(640px 520px at 6% -4%,rgba(255,107,157,.22),transparent 60%),
+  radial-gradient(720px 620px at 96% 4%,rgba(139,92,246,.18),transparent 62%),
+  radial-gradient(680px 560px at 50% 108%,rgba(46,217,183,.18),transparent 60%),
+  #F0E8DF;
+  color:var(--text);height:100vh;overflow:hidden;display:flex;flex-direction:column;user-select:none;}
+/* ===== TITLE BAR ===== */
+#titlebar{height:38px;background:var(--mica);backdrop-filter:blur(22px);display:flex;align-items:center;justify-content:space-between;padding:0 0 0 14px;-webkit-app-region:drag;border-bottom:1px solid var(--border);flex-shrink:0;border-radius:var(--radius-window) var(--radius-window) 0 0;}
+#titlebar .title-text{font-size:14px;font-weight:700;background:var(--grad-brand);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.3px;}
+.win-controls{display:flex;-webkit-app-region:no-drag;}
+.win-btn{width:46px;height:38px;border:none;background:transparent;color:var(--text-2);font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background var(--transition);}
+.win-btn:hover{background:rgba(255,107,157,.10);color:var(--strawberry);}
+.win-btn.close:hover{background:var(--grad-pink);color:#fff;}
+html.dark .win-btn:hover{background:rgba(255,107,157,.18);}
+/* ===== APP LAYOUT ===== */
+#app{display:flex;flex:1;overflow:hidden;background:var(--window);border-radius:0 0 var(--radius-window) var(--radius-window);}
+/* ===== SIDEBAR ===== */
+#sidebar{width:208px;flex-shrink:0;background:var(--mica);backdrop-filter:blur(24px);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:12px 10px;overflow-y:auto;}
+.sidebar-logo{display:flex;align-items:center;gap:10px;padding:8px 10px 16px;}
+.sidebar-logo svg{width:30px;height:30px;border-radius:9px;box-shadow:0 3px 10px rgba(255,107,157,.3);}
+.sidebar-logo-text{font-size:15px;font-weight:800;background:var(--grad-brand);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.3px;}
+.sidebar-section{font-size:10.5px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:1px;padding:10px 10px 4px;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:8px 11px;border-radius:14px;cursor:pointer;transition:all var(--transition);font-size:13px;font-weight:600;color:var(--text-2);margin-bottom:3px;}
+.nav-item:hover{background:rgba(255,107,157,.08);color:var(--text);transform:translateX(2px);}
+.nav-item.active{background:var(--grad-brand);color:#fff;font-weight:700;box-shadow:0 8px 20px rgba(255,107,157,.35);}
+.nav-item svg{width:16px;height:16px;flex-shrink:0;opacity:.85;}
+.nav-item.active svg{opacity:1;}
+.nav-item[data-page=settings]{margin-top:8px;}
+.nav-dialog-button{background:transparent;border:0;font-family:var(--font);text-align:left;}
+.sidebar-footer{margin-top:auto;padding-top:8px;border-top:1px solid var(--border);font-size:11px;color:var(--text-3);text-align:center;font-weight:600;}
+/* ===== MAIN CONTENT ===== */
+#main{flex:1;overflow:hidden;position:relative;background:transparent;}
+.page{display:none;height:100%;overflow-y:auto;padding:22px 24px;animation:fadeIn .28s cubic-bezier(.22,1,.36,1);}
+.page.active{display:block;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px) scale(.99);}to{opacity:1;transform:none;}}
+/* ===== TYPOGRAPHY ===== */
+.page-title{font-size:22px;font-weight:800;color:var(--text);margin-bottom:4px;letter-spacing:.1px;}
+.page-subtitle{font-size:13px;color:var(--text-3);margin-bottom:20px;font-weight:500;}
+/* ===== CARDS ===== */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:18px;margin-bottom:16px;box-shadow:var(--shadow-card);}
+.card-title{font-size:14px;font-weight:700;color:var(--text-2);margin-bottom:12px;display:flex;align-items:center;gap:6px;}
+/* ===== STAT CARDS ===== */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:16px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:14px 16px;box-shadow:var(--shadow-card);}
+.stat-label{font-size:11.5px;color:var(--text-3);font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
+.stat-value{font-size:24px;font-weight:800;color:var(--text);line-height:1.1;}
+.stat-unit{font-size:13px;font-weight:500;color:var(--text-2);}
+.stat-change{font-size:12px;color:var(--text-3);margin-top:2px;}
+.stat-change.good{color:var(--success);}
+.stat-change.warn{color:var(--warning);}
+/* ===== BUTTONS ===== */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 18px;border-radius:999px;border:1.5px solid var(--border);font-size:13px;font-family:var(--font);cursor:pointer;transition:all var(--transition);font-weight:700;white-space:nowrap;background:var(--surface);color:var(--text);}
+.btn svg{width:1em;height:1em;flex-shrink:0;}
+.btn-primary{background:var(--grad-brand);border-color:transparent;color:#fff;box-shadow:var(--shadow-glow);}
+.btn-primary:hover{box-shadow:0 10px 26px rgba(255,107,157,.4);transform:translateY(-1px);}
+.btn-secondary{background:var(--surface);border-color:var(--border);color:var(--text);}
+.btn-secondary:hover{background:var(--surface-2);border-color:var(--border-strong);transform:translateY(-1px);}
+.btn-danger{background:var(--danger-soft);color:var(--danger);border-color:rgba(255,84,112,.25);}
+.btn-danger:hover{background:var(--danger);color:#fff;transform:translateY(-1px);}
+.btn-sm{padding:5px 13px;font-size:12px;}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none!important;box-shadow:none!important;}
+.btn:active{transform:scale(.96)!important;}
+/* ===== TABLES ===== */
+.table-wrap{overflow-x:auto;border-radius:var(--radius-card);border:1px solid var(--border);box-shadow:var(--shadow-card);}
+table{width:100%;border-collapse:collapse;font-size:12.5px;}
+thead th{background:var(--surface-2);padding:9px 12px;text-align:left;font-size:11.5px;font-weight:700;color:var(--text-3);border-bottom:1.5px solid var(--border);white-space:nowrap;letter-spacing:.3px;}
+tbody tr{border-bottom:1px solid rgba(139,92,246,.05);transition:background var(--transition);}
+tbody tr:last-child{border-bottom:none;}
+tbody tr:hover{background:#FFF8FB;}
+html.dark tbody tr:hover{background:rgba(255,107,157,.06);}
+tbody td{padding:10px 12px;color:var(--text-2);vertical-align:middle;}
+tr.row-warn{background:rgba(255,84,112,.04)!important;}
+/* ===== DISK PAGE ===== */
+.disk-controls,.disk-breadcrumbs,.disk-results-meta,.disk-share,.disk-pagination{display:flex;align-items:center;gap:8px;}
+.disk-controls,.disk-breadcrumbs{flex-wrap:wrap;}
+.disk-controls select{min-width:150px;}
+.disk-breadcrumbs{overflow-wrap:anywhere;min-width:0;margin-bottom:10px;}
+.disk-link{border:0;background:none;color:var(--accent);cursor:pointer;font:inherit;text-align:left;padding:0;overflow-wrap:anywhere;}
+.disk-link:hover{text-decoration:underline;}
+.disk-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
+.disk-results-meta{flex-wrap:wrap;gap:4px 16px;margin-bottom:12px;}
+.disk-size{white-space:nowrap;font-variant-numeric:tabular-nums;}
+.disk-share .progress-wrap{width:76px;flex-shrink:0;}
+.disk-explorer-cell{width:1%;}
+.disk-pagination{justify-content:flex-end;margin-top:12px;}
+.scan-pagination{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap;}
+.scan-meta{margin-bottom:12px;}
+.search-controls,.dup-scope-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.search-controls input{flex:1;min-width:180px;}
+.search-results{table-layout:fixed;}
+.search-results th:first-child{width:35%;}
+.search-results th:last-child{width:180px;}
+.search-results .truncate{max-width:none;}
+.search-results .disk-link{display:block;max-width:100%;padding:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.search-results td:nth-child(2){user-select:text;}
+.dup-scope-path{flex:1;min-width:180px;}
+.dup-file-table{table-layout:fixed;}
+.dup-file-table .truncate{max-width:none;}
+.dup-file-table th:first-child{width:54px;}
+.dup-file-table th:nth-child(2){width:24%;}
+.dup-file-table th:nth-last-child(3){width:96px;}
+.dup-file-table th:nth-last-child(2){width:80px;}
+.dup-file-table th:last-child{width:102px;}
+.disk-scan-progress .progress-bar{width:40%;animation:diskScanProgress 1.4s ease-in-out infinite alternate;}
+@keyframes diskScanProgress{to{transform:translateX(150%);}}
+@media(prefers-reduced-motion:reduce){.disk-scan-progress .progress-bar{animation:none;}}
+/* ===== BADGES ===== */
+.badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;}
+.b-gray{background:#F2EEF5;color:#8A8098;}
+.b-blue{background:var(--info-soft);color:var(--blueberry);}
+.b-green{background:var(--success-soft);color:#14A88A;}
+.b-orange{background:var(--warning-soft);color:#C07C00;}
+.b-red{background:var(--danger-soft);color:var(--danger);}
+.b-cyan{background:var(--info-soft);color:var(--blueberry);}
+html.dark .b-gray{background:rgba(255,255,255,.1);}
+/* ===== ADVICE BADGES (big file 删除建议) ===== */
+.advice-cell{min-width:132px;}
+.advice-badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;}
+.advice-tip{font-size:10.5px;color:var(--text-3);margin-top:2px;line-height:1.4;}
+.adv-danger{background:var(--danger-soft);color:var(--danger);}
+.adv-warn{background:var(--warning-soft);color:#C07C00;}
+.adv-safe{background:var(--success-soft);color:#14A88A;}
+.adv-info{background:var(--info-soft);color:var(--blueberry);}
+.adv-gray{background:#F2EEF5;color:#8A8098;}
+/* ===== PROGRESS BAR ===== */
+.progress-wrap{background:rgba(139,92,246,.08);border-radius:999px;overflow:hidden;height:9px;}
+.progress-bar{height:100%;background:var(--grad-brand);border-radius:999px;transition:width .3s ease;}
+.progress-bar.success{background:var(--grad-mint);}
+.progress-bar.warning{background:var(--grad-orange);}
+.progress-bar.danger{background:var(--grad-pink);}
+/* ===== TOGGLES ===== */
+.switch{position:relative;display:inline-block;flex-shrink:0;width:40px;height:22px;}
+.switch input{opacity:0;width:0;height:0;}
+.switch-track{position:absolute;inset:0;background:rgba(139,92,246,.15);border-radius:999px;cursor:pointer;transition:background var(--transition);}
+.switch-track::after{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;background:#fff;border-radius:50%;transition:transform var(--transition);box-shadow:0 1px 4px rgba(0,0,0,.2);}
+.switch input:checked+.switch-track{background:var(--grad-brand);}
+.switch input:checked+.switch-track::after{transform:translateX(18px);}
+/* ===== FILTER CHIPS ===== */
+.chip-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;}
+.chip{padding:5px 14px;border-radius:999px;border:1.5px solid var(--border);font-size:12.5px;cursor:pointer;color:var(--text-2);background:var(--surface);transition:all var(--transition);user-select:none;font-weight:600;}
+.chip:hover{border-color:var(--strawberry);color:var(--strawberry);}
+.chip.active{background:var(--surface-3);border-color:rgba(255,107,157,.4);color:#E64E85;font-weight:700;box-shadow:0 3px 10px rgba(255,107,157,.15);}
+/* ===== SPINNER ===== */
+.spinner{display:inline-block;width:34px;height:34px;border:3px solid var(--border);border-top-color:var(--strawberry);border-radius:50%;animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:48px;color:var(--text-3);font-size:13px;}
+.error-state{display:flex;flex-direction:column;align-items:center;gap:12px;padding:48px;color:var(--text-3);font-size:13px;text-align:center;overflow-wrap:anywhere;}
+.error-state svg{width:42px;height:42px;}
+/* ===== TOAST ===== */
+#toast-container{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:9999;pointer-events:none;}
+.toast{padding:10px 22px;border-radius:999px;background:var(--grad-brand);color:#fff;font-size:13px;font-weight:700;pointer-events:none;animation:toastIn .2s ease,toastOut .3s 1.9s ease forwards;white-space:nowrap;box-shadow:var(--shadow-glow);}
+.toast.warning{background:var(--grad-orange);}
+.toast.success{background:var(--grad-mint);}
+.toast.danger{background:var(--grad-pink);}
+@keyframes toastIn{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:translateY(0);}}
+@keyframes toastOut{from{opacity:1;}to{opacity:0;transform:translateY(-8px);}}
+/* ===== TABS ===== */
+.tab-bar{display:flex;gap:2px;border-bottom:1.5px solid var(--border);margin-bottom:16px;}
+.tab-btn{padding:8px 16px;font-size:13px;font-weight:600;color:var(--text-2);cursor:pointer;border:none;background:none;font-family:var(--font);border-bottom:2.5px solid transparent;transition:all var(--transition);margin-bottom:-1px;}
+.tab-btn:hover{color:var(--strawberry);}
+.tab-btn.active{color:var(--strawberry);border-bottom-color:var(--strawberry);}
+.tab-panel{display:none;}
+.tab-panel.active{display:block;}
+/* ===== INPUT ===== */
+.input{padding:7px 12px;border:1.5px solid var(--border);border-radius:var(--radius-ctrl);font-size:13px;font-family:var(--font);background:var(--surface);color:var(--text);outline:none;transition:border-color var(--transition);}
+.input:focus{border-color:var(--strawberry);box-shadow:0 0 0 3px rgba(255,107,157,.12);}
+/* ===== FLEX UTILS ===== */
+.flex{display:flex;}.flex-col{display:flex;flex-direction:column;}.items-center{align-items:center;}.justify-between{justify-content:space-between;}.gap-8{gap:8px;}.gap-12{gap:12px;}
+.mt-4{margin-top:4px;}.mt-8{margin-top:8px;}.mt-12{margin-top:12px;}.mt-16{margin-top:16px;}
+.mb-8{margin-bottom:8px;}.mb-12{margin-bottom:12px;}.mb-16{margin-bottom:16px;}
+.text-sm{font-size:13px;}.text-xs{font-size:12px;}.text-2{color:var(--text-2);}.text-3{color:var(--text-3);}
+.text-accent{color:var(--accent);}.text-danger{color:var(--danger);}.text-success{color:var(--success);}.text-right{text-align:right;}
+.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px;}.w-full{width:100%;}
+/* ===== DASHBOARD ===== */
+.dash-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(160px,1fr);gap:16px;margin-bottom:16px;}
+.dash-grid .card{margin-bottom:0;}
+.dash-stats{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));}
+.dash-stats .stat-card{
+  padding-inline:12px;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--dash-color) 10%,var(--surface)),var(--surface) 80%);
+  border-top:2px solid color-mix(in srgb,var(--dash-color) 60%,var(--border));
+}
+.dash-stats .stat-label{
+  color:color-mix(in srgb,var(--dash-color) 65%,var(--text));
+  font-weight:600;
+}
+.dash-stats .stat-value{font-size:23px;}
+.dash-stats .stat-change{color:var(--text-2);}
+.dash-stats .stat-change.warn{color:color-mix(in srgb,#d87922 65%,var(--text));}
+.dash-tone-violet{--dash-color:#7661e7;}
+.dash-tone-blue{--dash-color:#3585e2;}
+.dash-tone-green{--dash-color:#27a77a;}
+.dash-tone-cyan{--dash-color:#26a5bf;}
+.dash-tone-orange{--dash-color:#e09338;}
+.dash-tone-pink{--dash-color:#d464a7;}
+.dash-tone-teal{--dash-color:#1e9d98;}
+.dash-tone-indigo{--dash-color:#6875df;}
+.dash-drives td:first-child{overflow-wrap:anywhere;}
+.dash-drives td:last-child{min-width:99px;}
+.dash-drives td:not(:first-child){white-space:nowrap;font-variant-numeric:tabular-nums;}
+.dash-drive-letter{display:inline-block;min-width:34px;padding:3px 7px;margin-right:4px;border-radius:5px;text-align:center;background:color-mix(in srgb,var(--dash-color) 14%,var(--surface));color:color-mix(in srgb,var(--dash-color) 65%,var(--text));}
+.dash-usage{display:grid;grid-template-columns:minmax(48px,1fr) 4ch;align-items:center;gap:8px;text-align:right;}
+.dash-usage .progress-wrap{height:7px;background:color-mix(in srgb,var(--dash-color) 12%,var(--surface));}
+.dash-usage .progress-bar{background:linear-gradient(90deg,color-mix(in srgb,var(--dash-color) 68%,#fff),var(--dash-color));}
+.dash-usage[data-level="medium"]{--dash-color:#e09338;}
+.dash-usage[data-level="high"]{--dash-color:#df5c57;}
+@media(max-width:800px){.dash-grid{grid-template-columns:1fr;}}
+.health-score{display:flex;flex-direction:column;justify-content:center;align-items:center;padding:20px;background:radial-gradient(ellipse at 50% 18%,color-mix(in srgb,var(--score-color) 13%,var(--surface)),var(--surface) 76%);border:1px solid var(--border);border-radius:var(--radius-card);}
+.score-ring{width:124px;height:124px;position:relative;margin-bottom:12px;}
+.score-ring svg{width:100%;height:100%;transform:rotate(-90deg);}
+.score-ring-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:29px;font-weight:700;color:color-mix(in srgb,var(--score-color) 70%,var(--text));}
+/* ===== PERF PAGE ===== */
+.perf-gauge-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+.perf-gauge-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:16px;display:flex;align-items:center;gap:16px;}
+.perf-gauge-info{flex:1;}
+.perf-gauge-label{font-size:13px;color:var(--text-3);margin-bottom:4px;}
+.perf-gauge-val{font-size:29px;font-weight:700;color:var(--text);line-height:1;margin-bottom:8px;}
+.perf-gauge-sub{font-size:12px;color:var(--text-3);}
+.perf-mini-ring{width:76px;height:76px;position:relative;flex-shrink:0;}
+.perf-mini-ring svg{width:100%;height:100%;transform:rotate(-90deg);}
+.perf-mini-ring-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:var(--text);}
+.startup-table-wrap{overflow:hidden;}
+.startup-table{table-layout:fixed;}
+.startup-table th,.startup-table td{padding-inline:10px;}
+.startup-table th:first-child{width:24%;}
+.startup-table th:nth-child(4){width:78px;}
+.startup-table th:last-child{width:124px;}
+.startup-ellipsis{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.startup-control{display:flex;align-items:center;gap:8px;white-space:nowrap;}
+.startup-control input:focus-visible+.switch-track{outline:2px solid var(--accent);outline-offset:2px;}
+.startup-control input:disabled+.switch-track{cursor:wait;opacity:.55;}
+/* ===== SUGGESTION CARDS ===== */
+.suggestion-list{display:flex;flex-direction:column;gap:10px;}
+.suggestion-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:14px 16px;display:flex;align-items:flex-start;gap:12px;}
+.suggestion-icon{width:38px;height:38px;border-radius:8px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:19px;}
+.suggestion-body{flex:1;}
+.suggestion-title{font-size:14px;font-weight:600;color:var(--text);margin-bottom:3px;}
+.suggestion-desc{font-size:13px;color:var(--text-2);line-height:1.5;}
+/* ===== CLEAN PAGE ===== */
+.clean-item{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--border);}
+.clean-item:last-child{border-bottom:none;}
+.clean-item-icon{font-size:21px;flex-shrink:0;}
+.clean-item-info{flex:1;}
+.clean-item-name{font-size:13px;font-weight:700;color:var(--text);}
+.clean-item-desc{font-size:12px;color:var(--text-3);margin-top:1px;}
+.clean-item-size{font-size:13.5px;font-weight:800;color:var(--strawberry);white-space:nowrap;}
+.clean-progress-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;}
+.clean-progress-header h2{margin:0;font-size:16px;color:var(--text);}
+.clean-progress-header .spinner{width:16px;height:16px;border-width:2px;vertical-align:middle;margin-right:7px;}
+.clean-progress-header .spinner[hidden],[data-clean-rescan][hidden]{display:none;}
+.clean-progress-track{position:relative;}
+.clean-progress-track[aria-busy="true"]::after{content:'';position:absolute;inset:0 auto 0 0;width:24%;border-radius:20px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 46%,transparent),transparent);animation:clean-progress-sweep 1.8s ease-in-out infinite;}
+@keyframes clean-progress-sweep{from{transform:translateX(-100%);}to{transform:translateX(420%);}}
+@media(prefers-reduced-motion:reduce){.clean-progress-track[aria-busy="true"]::after{animation:none;}}
+.clean-current-path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:1.5em;}
+.clean-progress-list .clean-item{padding-left:0;padding-right:0;}
+.clean-category-status[data-state=running]{color:var(--accent);}
+.clean-category-status[data-state=completed]{color:var(--success);}
+.clean-category-status[data-state=skipped],.clean-category-status[data-state=failed]{color:var(--warning);}
+/* ===== MIGRATE PAGE ===== */
+.migrate-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:16px;margin-bottom:12px;}
+.migrate-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.migrate-app-name{font-size:15px;font-weight:600;color:var(--text);}
+.migrate-app-size{font-size:14px;color:var(--accent);white-space:nowrap;}
+.migrate-paths{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;font-size:13px;color:var(--text-3);margin-bottom:10px;}
+.migrate-path-label{display:block;margin-bottom:4px;}
+.migrate-target{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;}
+.migrate-target:disabled{cursor:not-allowed;opacity:.6;}
+.migrate-controls{display:flex;gap:8px;align-items:center;}
+.migrate-progress{flex:1;min-width:0;overflow-wrap:anywhere;}
+.path-box{background:var(--mica);border:1px solid var(--border);border-radius:var(--radius-ctrl);padding:6px 10px;display:flex;align-items:center;gap:6px;overflow:hidden;}
+.path-box span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* ===== QUICK ACTIONS ===== */
+.quick-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;}
+.quick-btn{display:flex;flex-direction:column;align-items:center;gap:7px;padding:12px 4px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);cursor:pointer;transition:all var(--transition);font:inherit;font-size:13px;color:var(--text-2);text-align:center;}
+.quick-btn:hover{border-color:var(--dash-color);color:var(--text);background:color-mix(in srgb,var(--dash-color) 8%,var(--surface));}
+.quick-btn:focus-visible{outline:2px solid var(--dash-color);outline-offset:2px;}
+.quick-icon{display:grid;place-items:center;width:39px;height:39px;border-radius:10px;background:color-mix(in srgb,var(--dash-color) 15%,var(--surface));font:23px "Segoe UI Emoji","Apple Color Emoji",sans-serif;line-height:1;}
+@media(max-width:600px){.quick-actions{grid-template-columns:repeat(2,minmax(0,1fr));}}
+/* ===== NOTE BANNER ===== */
+.note-banner{background:rgba(139,92,246,.05);border:1.5px solid rgba(139,92,246,.18);border-radius:var(--radius-card);padding:12px 16px;font-size:12.5px;color:var(--text-2);line-height:1.6;margin-bottom:16px;font-weight:500;}
+html.dark .note-banner{background:rgba(139,92,246,.10);}
+.note-banner.warning{background:rgba(255,160,32,.07);border-color:rgba(255,160,32,.30);}
+/* ===== SETTINGS ===== */
+.settings-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);}
+.settings-row:last-child{border-bottom:none;}
+.settings-info{flex:1;}
+.settings-label{font-size:14px;color:var(--text);font-weight:500;}
+.settings-desc{font-size:13px;color:var(--text-3);margin-top:1px;}
+.whitelist-entry{overflow-wrap:anywhere;min-width:0;margin-right:8px;}
+.whitelist-controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+.whitelist-controls input{flex:1;min-width:180px;}
+/* ===== DIALOGS ===== */
+.app-dialog{margin:auto;width:min(calc(100% - 48px),520px);max-height:calc(100% - 48px);background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-card);padding:24px;font-size:14px;}
+.app-dialog::backdrop{background:rgba(0,0,0,.45);}
+.app-dialog .page-title{margin-bottom:12px;}
+.dialog-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:16px;}
+.backup-path{margin:8px 0 12px;display:block;white-space:normal;overflow-wrap:anywhere;user-select:text;}
+.donation-dialog{text-align:center;width:min(calc(100% - 48px),400px);}
+.donation-dialog img{display:block;width:100%;max-width:310px;height:auto;margin:12px auto 0;}
+.residue-dialog{width:min(calc(100% - 48px),670px);}
+.residue-list{display:grid;gap:8px;margin-top:12px;max-height:38vh;overflow:auto;}
+.residue-option{display:flex;align-items:flex-start;gap:8px;padding:6px 0;overflow-wrap:anywhere;}
+.residue-option input{flex-shrink:0;margin-top:2px;}
+/* ===== SCROLLBAR ===== */
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:#E7D8CD;border-radius:8px;border:2px solid transparent;background-clip:content-box;}
+::-webkit-scrollbar-thumb:hover{background:#D4C0B4;border:2px solid transparent;background-clip:content-box;}
+/* ===== CHECKBOX ===== */
+input[type=checkbox]{width:15px;height:15px;accent-color:var(--strawberry);cursor:pointer;}
+/* ===== MISC ===== */
+.empty-state{display:flex;flex-direction:column;align-items:center;gap:10px;padding:48px;color:var(--text-3);font-size:13px;text-align:center;}
+.empty-state .empty-icon{font-size:38px;}
+hr.divider{border:none;border-top:1px solid var(--border);margin:16px 0;}
+.flex-row{display:flex;align-items:center;gap:8px;}
+</style>
+</head>
+<body>
+<!-- TITLE BAR -->
+<div id="titlebar">
+  <span class="title-text">⚡ ClearDrive 净盘</span>
+  <div class="win-controls">
+    <button class="win-btn" onclick="window.api?.invoke('win:minimize')" title="最小化">&#x2500;</button>
+    <button class="win-btn" onclick="window.api?.invoke('win:maximize')" title="最大化">&#x25A1;</button>
+    <button class="win-btn close" onclick="window.api?.invoke('win:close')" title="关闭">&#x2715;</button>
+  </div>
+</div>
+<!-- APP LAYOUT -->
+<div id="app">
+  <!-- SIDEBAR -->
+  <nav id="sidebar">
+    <div class="sidebar-logo">
+      <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="28" height="28" rx="7" fill="#4f46e5"/>
+        <circle cx="14" cy="14" r="8" stroke="white" stroke-width="1.8" fill="none"/>
+        <path d="M14 10v4l2.5 1.5" stroke="white" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+      <span class="sidebar-logo-text">净盘</span>
+    </div>
+    <div class="sidebar-section">概览</div>
+    <div class="nav-item active" data-page="dashboard" onclick="gotoPage('dashboard')">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 2h5v5H2V2zm0 7h5v5H2V9zm7-7h5v5H9V2zm0 7h5v5H9V9z"/></svg>总览面板
+    </div>
+    <div class="nav-item" data-page="migrate" onclick="gotoPage('migrate')">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 8h8v1H2V8zm8 0l-3-3v2.5H2v1h5V11l3-3zM13 3H8v1h5v9H8v1h6V3h-1z"/></svg>数据目录迁移
+    </div>
+    <div class="nav-item" data-page="search" onclick="gotoPage('search')">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="6.75" cy="6.75" r="4.5"/><path d="m10 10 3.5 3.5"/></svg>文件查找
+    </div>
+    <div class="sidebar-section">分析</div>
+    <div class="nav-item" data-page="disk" onclick="gotoPage('disk')">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 100 14A7 7 0 008 1zM2 8a6 6 0 1112 0A6 6 0 012 8z"/><path d="M8 4v4l3 1.5-.5.866L7 8.268V4H8z"/></svg>磁盘空间分析
+    </div>
+    <div class="nav-item" data-page="bigfile" onclick="gotoPage('bigfile')">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 2h8l2 2v10H2V4l2-2zm1 1L3 5v9h10V5l-1-2H5zm3 2v5l2-2H9V5H8z"/></svg>大文件分析
+    </div>
+    <div class="nav-item" data-page="dup" onclick="gotoPage('dup')">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 3h8v2H5v9H3V3zm2 2h8v10H5V5zm2 2v2h4V7H7zm0 3v2h4v-2H7z"/></svg>重复文件
+    </div>
+    <div class="sidebar-section">管理</div>
+    <div class="nav-item" data-page="clean" onclick="gotoPage('clean')">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 2h6l2 3H3l2-3zM2 6h12v2l-1 7H3L2 8V6zm2 1v.5l.9 6.5h6.2l.9-6.5V7H4z"/></svg>垃圾清理
+    </div>
+    <div class="nav-item" data-page="apps" onclick="gotoPage('apps')">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 2h5v5H2V2zm7 0h5v5H9V2zm-7 7h5v5H2V9zm7 0h5v5H9V9z"/></svg>软件管理
+    </div>
+    <div class="nav-item" data-page="perf" onclick="gotoPage('perf')">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 2a6 6 0 100 12A6 6 0 008 2zM1 8a7 7 0 1114 0A7 7 0 011 8zm7-3v3.268l2.496 1.248-.447.894L7 8.732V5h1z"/></svg>CPU/内存优化
+    </div>
+    <div class="nav-item" data-page="settings" onclick="gotoPage('settings')">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 5a3 3 0 100 6A3 3 0 008 5zm-1 3a1 1 0 112 0 1 1 0 01-2 0z"/><path d="M8 1l1.5 2.5a5.07 5.07 0 011.8 1.05L14 4l1 1.5-2 2.1a5 5 0 010 .8l2 2.1L14 12l-2.7-.55A5 5 0 019.5 12.5L8 15l-1.5-2.5a5 5 0 01-1.8-1.05L2 12 1 10.5l2-2.1a5 5 0 010-.8L1 5.5 2 4l2.7.55A5 5 0 016.5 3.5L8 1z"/></svg>设置与白名单
+    </div>
+    <button type="button" class="nav-item nav-dialog-button" onclick="document.getElementById('donation-dialog').showModal()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M8 13.5 2.8 8.4a3 3 0 0 1 4.3-4.2L8 5l.9-.8a3 3 0 0 1 4.3 4.2Z"/></svg>打赏支持
+    </button>
+    <div class="sidebar-footer" id="app-version">ClearDrive</div>
+  </nav>
+  <!-- MAIN CONTENT -->
+  <main id="main">
+    <!-- PAGE: DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-title">总览面板</div>
+      <div class="page-subtitle">磁盘空间与系统资源</div>
+      <div id="dash-content"><div class="loading-state"><div class="spinner"></div><span>正在加载系统信息…</span></div></div>
+    </div>
+    <!-- PAGE: SEARCH -->
+    <div class="page" id="page-search">
+      <div class="page-title mb-16">文件查找</div>
+      <div class="card">
+        <div class="search-controls mb-8">
+          <input id="search-input" class="input" type="search" aria-label="搜索文件和文件夹" placeholder="输入文件名、扩展名或路径" title="支持 *.docx、ext:pdf、folder:照片等条件" autocomplete="off" spellcheck="false" maxlength="512">
+          <button id="search-refresh" type="button" class="btn btn-secondary">刷新索引</button>
+        </div>
+        <div id="search-status" class="text-sm text-2" role="status"></div>
+      </div>
+      <div id="search-content"></div>
+    </div>
+    <!-- PAGE: DISK -->
+    <div class="page" id="page-disk">
+      <div class="flex items-center justify-between mb-16" style="flex-wrap:wrap;gap:8px">
+        <div><div class="page-title">磁盘空间分析</div><div class="page-subtitle mb-8">分析整盘占用，点击文件夹逐层查看</div></div>
+        <div class="disk-controls">
+          <label for="disk-drive-sel" class="text-sm text-2">盘符</label>
+          <select id="disk-drive-sel" class="input" disabled>
+            <option value="">正在读取磁盘…</option>
+          </select>
+          <button class="btn btn-primary" id="btn-disk-scan" onclick="startDiskScan()" disabled>分析整盘</button>
+        </div>
+      </div>
+      <div id="disk-content"></div>
+    </div>
+    <!-- PAGE: BIGFILE -->
+    <div class="page" id="page-bigfile">
+      <div class="flex items-center justify-between mb-8">
+        <div>
+          <div class="page-title">大文件分析</div>
+          <div class="page-subtitle">扫描本机各盘符，按文件大小筛选。</div>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="bigfile-scan-btn" onclick="loadBigfiles()">重新扫描</button>
+      </div>
+      <div class="chip-bar" id="bigfile-chips">
+        <button type="button" class="chip active" onclick="selectBigfileChip(this,100)">≥ 100 MB</button>
+        <button type="button" class="chip" onclick="selectBigfileChip(this,500)">≥ 500 MB</button>
+        <button type="button" class="chip" onclick="selectBigfileChip(this,1024)">≥ 1 GB</button>
+        <button type="button" class="chip" onclick="selectBigfileChip(this,5120)">≥ 5 GB</button>
+      </div>
+      <div id="bigfile-content"><div class="note-banner">选择“重新扫描”开始分析本机磁盘。</div></div>
+    </div>
+    <!-- PAGE: DUP -->
+    <div class="page" id="page-dup">
+      <div class="flex items-center justify-between mb-16">
+        <div><div class="page-title">重复文件</div><div class="page-subtitle mb-8">按文件内容查找文档、视频、图片、压缩包和安装包等重复项。</div></div>
+        <button class="btn btn-primary" id="dup-scan-btn" onclick="startDupFind()">开始查找</button>
+      </div>
+      <div class="card">
+        <div class="dup-scope-controls">
+          <span class="text-sm text-2">扫描范围</span>
+          <div class="path-box dup-scope-path"><span id="dup-scope-path" class="text-sm">本机全部磁盘</span></div>
+          <button type="button" class="btn btn-secondary" id="dup-select-dir" onclick="selectDuplicateDirectory()">选择目录</button>
+          <button type="button" class="btn btn-secondary" id="dup-reset-dir" onclick="setDuplicateDirectory(null)" disabled>恢复全盘</button>
+        </div>
+        <div id="dup-estimate" class="text-sm text-2 mt-8" role="status">正在估算全盘扫描时间…</div>
+      </div>
+      <div id="dup-content"></div>
+    </div>
+    <!-- PAGE: APPS -->
+    <div class="page" id="page-apps">
+      <div class="flex items-center justify-between mb-8">
+        <div>
+          <div class="page-title">软件管理</div>
+          <div class="page-subtitle">已安装软件，按占用空间降序排列</div>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="loadApps()">刷新</button>
+      </div>
+      <div class="chip-bar">
+        <div class="chip active" onclick="filterApps(this,'all')">全部</div>
+        <div class="chip" onclick="filterApps(this,'180')">180天未用</div>
+        <div class="chip" onclick="filterApps(this,'90')">90天未用</div>
+      </div>
+      <div id="apps-content"><div class="loading-state"><div class="spinner"></div><span>正在读取已安装软件…</span></div></div>
+    </div>
+    <!-- PAGE: PERF -->
+    <div class="page" id="page-perf">
+      <div class="flex items-center justify-between mb-16">
+        <div><div class="page-title">CPU/内存优化</div><div class="page-subtitle">监控系统资源，管理启动项，优化运行效率</div></div>
+        <button class="btn btn-secondary" onclick="loadPerfPage()">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="currentColor"><path d="M6.5 1a5.5 5.5 0 100 11A5.5 5.5 0 006.5 1z"/></svg>刷新
+        </button>
+      </div>
+      <div class="perf-gauge-row" id="perf-gauges">
+        <div class="loading-state" style="grid-column:1/-1"><div class="spinner"></div></div>
+      </div>
+      <div class="tab-bar">
+        <button class="tab-btn active" onclick="switchPerfTab(this,'processes')">运行进程</button>
+        <button class="tab-btn" onclick="switchPerfTab(this,'startup')">开机启动项</button>
+        <button class="tab-btn" onclick="switchPerfTab(this,'suggestions')">优化建议</button>
+      </div>
+      <div id="tab-processes" class="tab-panel active">
+        <div id="proc-content"><div class="loading-state"><div class="spinner"></div><span>正在读取进程列表…</span></div></div>
+      </div>
+      <div id="tab-startup" class="tab-panel">
+        <div id="startup-content"><div class="loading-state"><div class="spinner"></div><span>正在读取启动项…</span></div></div>
+      </div>
+      <div id="tab-suggestions" class="tab-panel">
+        <div id="sugg-content"></div>
+      </div>
+    </div>
+    <!-- PAGE: CLEAN -->
+    <div class="page" id="page-clean">
+      <div class="page-title">垃圾清理</div>
+      <div class="page-subtitle">扫描并清理系统垃圾、临时文件、缓存</div>
+      <div id="clean-content"><div class="loading-state"><div class="spinner"></div><span>正在扫描垃圾文件…</span></div></div>
+    </div>
+    <!-- PAGE: MIGRATE -->
+    <div class="page" id="page-migrate">
+      <div class="flex items-center justify-between mb-16">
+        <div><div class="page-title">数据目录迁移</div><div class="page-subtitle mb-8">按迁移前大小列出系统盘上适合迁移的目录，最多 5 项</div></div>
+        <button class="btn btn-secondary" id="migrate-refresh" onclick="loadMigrate()">重新检测</button>
+      </div>
+      <div id="migrate-content"><div class="loading-state"><div class="spinner"></div><span>正在检测本机数据目录…</span></div></div>
+    </div>
+    <!-- PAGE: SETTINGS -->
+    <div class="page" id="page-settings">
+      <div class="page-title">设置与白名单</div>
+      <div class="page-subtitle">配置扫描规则和白名单</div>
+      <div id="settings-content"><div class="loading-state"><div class="spinner"></div><span>正在加载设置…</span></div></div>
+    </div>
+  </main>
+</div>
+<dialog id="migration-backup-dialog" class="app-dialog" aria-labelledby="migration-backup-title">
+  <h2 id="migration-backup-title" class="page-title">迁移完成</h2>
+  <div>原目录备份路径</div>
+  <div class="path-box backup-path" id="migration-backup-path"></div>
+  <div id="migration-backup-instructions"></div>
+  <form class="dialog-actions" method="dialog">
+    <button type="button" class="btn btn-secondary" id="open-migration-backup">打开备份所在位置</button>
+    <button class="btn btn-primary" autofocus>知道了</button>
+  </form>
+</dialog>
+<dialog id="donation-dialog" class="app-dialog donation-dialog" aria-labelledby="donation-title">
+  <h2 id="donation-title" class="page-title">打赏支持</h2>
+  <div>如果你觉得有用，请打赏支持一下</div>
+  <img src="donation-qr.jpg" alt="微信赞赏码" width="1152" height="1152" onerror="this.style.display='none';this.nextElementSibling.hidden=false">
+  <div class="text-sm text-2" hidden style="margin-top:12px">本开源仓库未附带赞赏码图片。如果你在本地放置了 <code>src/renderer/donation-qr.jpg</code>，重新构建后即可显示。</div>
+  <form class="dialog-actions" method="dialog"><button class="btn btn-secondary" autofocus>关闭</button></form>
+</dialog>
+<dialog id="uninstall-dialog" class="app-dialog residue-dialog" aria-labelledby="uninstall-dialog-title">
+  <h2 id="uninstall-dialog-title" class="page-title">卸载软件</h2>
+  <div id="uninstall-dialog-content"></div>
+</dialog>
+<!-- TOAST CONTAINER -->
+<div id="toast-container"></div>
+<script>
+/* ===== UTILITIES ===== */
+function formatSize(bytes){
+  if(!bytes&&bytes!==0)return'-';
+  if(bytes<1024)return bytes+' B';
+  if(bytes<1048576)return(bytes/1024).toFixed(1)+' KB';
+  if(bytes<1073741824)return(bytes/1048576).toFixed(1)+' MB';
+  return(bytes/1073741824).toFixed(2)+' GB';
+}
+function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function showToast(msg,type=''){
+  const c=document.getElementById('toast-container');
+  const t=document.createElement('div');
+  t.className='toast'+(type?' '+type:'');
+  t.textContent=msg;
+  c.appendChild(t);
+  setTimeout(()=>t.remove(),2500);
+}
+function loading(msg){return`<div class="loading-state"><div class="spinner"></div><span>${msg}</span></div>`;}
+function errorState(msg,fn){return`<div class="error-state"><svg width="40" height="40" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="18" stroke="#c42b1c" stroke-width="2"/><path d="M20 12v10M20 26v2" stroke="#c42b1c" stroke-width="2" stroke-linecap="round"/></svg><div>${escHtml(msg)}</div><button class="btn btn-secondary" onclick="${fn}()">重试</button></div>`;}
+const invoke=(ch,args)=>window.api?window.api.invoke(ch,args):Promise.reject(new Error('API不可用'));
+/* ===== NAVIGATION ===== */
+let currentPage='dashboard';
+let _pageLoaded={};  // track which pages have been loaded
+function gotoPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  document.querySelector('.nav-item[data-page="'+id+'"]').classList.add('active');
+  currentPage=id;
+  if(id==='disk')loadDiskDrives();
+  if(id==='search')openSearchPage();
+  else clearTimeout(searchPollTimer);
+  if(id==='dup'&&!duplicateDirectory)loadDuplicateEstimate();
+  if(id!=='dashboard')clearTimeout(dashboardCpuTimer);
+  // Pages that re-fetch every visit (fast ones)
+  const alwaysReload=new Set(['dashboard','perf','clean','migrate','settings']);
+  // Pages that only load once (slow scans)
+  const loadOnce=new Set(['bigfile','apps']);
+  if(alwaysReload.has(id)){
+    const loaders={dashboard:loadDashboard,perf:loadPerfPage,clean:loadClean,migrate:loadMigrate,settings:loadSettings};
+    if(loaders[id])loaders[id]();
+  } else if(loadOnce.has(id) && !_pageLoaded[id]){
+    const loaders={bigfile:loadBigfiles,apps:loadApps};
+    loaders[id]();
+  }
+}
+/* ===== DASHBOARD ===== */
+let dashboardCpuTimer;
+let dashboardRequest=0;
+
+async function loadDashboard(){
+  const request=++dashboardRequest;
+  const el=document.getElementById('dash-content');
+  clearTimeout(dashboardCpuTimer);
+  el.innerHTML=loading('正在加载系统信息…');
+  try{
+    const info=await invoke('sys:getInfo');
+    if(request!==dashboardRequest)return;
+    if(info?.success===false)throw new Error(info.error||'无法读取系统信息。');
+    renderDashboard(info);
+    if(currentPage==='dashboard'&&!document.hidden)dashboardCpuTimer=setTimeout(()=>refreshDashboardCpu(request),2000);
+  }
+  catch(error){
+    if(request===dashboardRequest)el.innerHTML=errorState('读取系统信息失败。'+ipcErrorMessage(error),'loadDashboard');
+  }
+}
+
+async function refreshDashboardCpu(request){
+  if(currentPage!=='dashboard'||request!==dashboardRequest||document.hidden)return;
+  let usagePct;
+  try{
+    const cpu=await invoke('sys:getCpu');
+    usagePct=cpu?.usagePct;
+  }catch{}
+  if(currentPage!=='dashboard'||request!==dashboardRequest||document.hidden)return;
+  document.getElementById('dash-cpu-usage').innerHTML=dashboardCpuValue(usagePct);
+  clearTimeout(dashboardCpuTimer);
+  dashboardCpuTimer=setTimeout(()=>refreshDashboardCpu(request),2000);
+}
+
+function dashboardCpuValue(usage){
+  return Number.isFinite(usage)?`${Math.round(usage)}<span class="stat-unit">%</span>`:'—';
+}
+
+const dashboardActions={
+  migrate:{icon:'➡️',tone:'violet'},
+  search:{icon:'🔍',tone:'blue'},
+  disk:{icon:'💽',tone:'cyan'},
+  bigfile:{icon:'📦',tone:'orange'},
+  dup:{icon:'🔄',tone:'teal'},
+  clean:{icon:'🗑️',tone:'green'},
+  apps:{icon:'📱',tone:'pink'},
+  perf:{icon:'⚡',tone:'indigo'},
+};
+const dashboardDriveTones=['blue','violet','green','cyan','indigo'];
+
+function renderDashboard(info){
+  const el=document.getElementById('dash-content');
+  const drives=(Array.isArray(info?.drives)?info.drives:[])
+    .filter(drive=>Number.isFinite(drive?.size)&&drive.size>0&&Number.isFinite(drive.free))
+    .map(drive=>({...drive,free:Math.min(drive.size,Math.max(0,drive.free))}))
+    .sort((a,b)=>String(a.letter).localeCompare(String(b.letter)));
+  const total=info?.diskTotal?.totalBytes;
+  const free=info?.diskTotal?.freeBytes;
+  const used=info?.diskTotal?.usedBytes;
+  const usedPct=info?.diskTotal?.usedPct;
+  const systemUsed=info?.disk?.usedPct;
+  const freeRatio=Number.isFinite(systemUsed)?1-systemUsed/100:null;
+  const score=freeRatio>.4?95:freeRatio>.2?78:freeRatio>.1?55:32;
+  const scoreColor=score>80?'#27a77a':score>60?'#e09338':'#df5c57';
+  const C=2*Math.PI*52;
+  const scoreOffset=C*(1-score/100);
+  const ram=info?.ram||{};
+  const cpuModel=info?.cpu?.model;
+  const amount=bytes=>Number.isFinite(bytes)?formatSize(bytes).replace(/ (\S+)$/,'<span class="stat-unit"> $1</span>'):'—';
+  const drivesTable=drives.length?`<div class="table-wrap"><table class="dash-drives">
+    <thead><tr><th>盘符</th><th>已用</th><th>可用</th><th>容量</th><th>使用率</th></tr></thead><tbody>
+    ${drives.map((drive,index)=>{
+      const used=drive.size-drive.free;
+      const pct=Math.round(used/drive.size*100);
+      const tone=dashboardDriveTones[index%dashboardDriveTones.length];
+      return `<tr class="dash-tone-${tone}"><td><strong class="dash-drive-letter">${escHtml(drive.letter||'—')}</strong>${drive.label?` <span class="text-xs text-2">${escHtml(drive.label)}</span>`:''}</td>
+        <td>${formatSize(used)}</td><td>${formatSize(drive.free)}</td><td>${formatSize(drive.size)}</td>
+        <td><div class="dash-usage" data-level="${pct>80?'high':pct>60?'medium':'low'}"><div class="progress-wrap" aria-hidden="true"><div class="progress-bar" style="width:${pct}%"></div></div><span>${pct}%</span></div></td></tr>`;
+    }).join('')}
+    </tbody></table></div>`:'<div class="text-sm text-2">暂时无法读取磁盘容量。</div>';
+  el.innerHTML=`
+    <div class="stat-grid dash-stats">
+      <div class="stat-card dash-tone-violet"><div class="stat-label">磁盘总容量</div><div class="stat-value">${amount(total)}</div>${total?`<div class="stat-change">${drives.length} 个盘符</div>`:''}</div>
+      <div class="stat-card dash-tone-blue"><div class="stat-label">磁盘已用</div><div class="stat-value">${amount(used)}</div>${total?`<div class="stat-change ${usedPct>80?'warn':''}">${usedPct}% 已使用</div>`:''}</div>
+      <div class="stat-card dash-tone-green"><div class="stat-label">磁盘可用</div><div class="stat-value">${amount(free)}</div>${total?`<div class="stat-change ${usedPct>85?'warn':''}">${100-usedPct}% 可用</div>`:''}</div>
+      <div class="stat-card dash-tone-cyan"><div class="stat-label">内存使用</div><div class="stat-value">${Number.isFinite(ram.usedGB)?`${ram.usedGB.toFixed(1)}<span class="stat-unit"> GB</span>`:'—'}</div>${Number.isFinite(ram.totalGB)?`<div class="stat-change">${ram.totalGB} GB 总计</div>`:''}</div>
+      <div class="stat-card dash-tone-orange"><div class="stat-label">CPU 使用率</div><div class="stat-value" id="dash-cpu-usage">${dashboardCpuValue(info?.cpu?.usagePct)}</div>${cpuModel&&cpuModel!=='Unknown'?`<div class="stat-change">${escHtml(cpuModel)}</div>`:''}</div>
+    </div>
+    <div class="card"><div class="card-title">各盘符使用情况</div>${drivesTable}</div>
+    <div class="${freeRatio===null?'mb-16':'dash-grid'}">
+      <div class="card"><div class="card-title">快速操作</div><div class="quick-actions"></div></div>
+      ${freeRatio===null?'':`
+      <div class="health-score" style="--score-color:${scoreColor}">
+        <div class="card-title">系统盘健康评分</div>
+        <div class="score-ring">
+          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" stroke="var(--border)" stroke-width="10" fill="none"/><circle cx="60" cy="60" r="52" stroke="${scoreColor}" stroke-width="10" fill="none" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${scoreOffset.toFixed(1)}" stroke-linecap="round" style="transition:.6s ease"/></svg>
+          <div class="score-ring-num">${score}</div>
+        </div>
+        <div class="text-sm text-2">${score>80?'磁盘状态良好':score>60?'建议清理':'磁盘空间告急'}</div>
+      </div>`}
+    </div>`;
+  const quickActions=el.querySelector('.quick-actions');
+  document.querySelectorAll('.nav-item[data-page]').forEach(item=>{
+    const page=item.dataset.page;
+    const action=dashboardActions[page];
+    if(!action)return;
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='quick-btn dash-tone-'+action.tone;
+    const icon=document.createElement('span');
+    icon.className='quick-icon';
+    icon.setAttribute('aria-hidden','true');
+    icon.textContent=action.icon;
+    const label=document.createElement('span');
+    label.textContent=item.textContent.trim();
+    button.append(icon,label);
+    button.addEventListener('click',()=>gotoPage(page));
+    quickActions.append(button);
+  });
+}
+/* ===== FILE SEARCH ===== */
+const searchInput=document.getElementById('search-input');
+const searchRefresh=document.getElementById('search-refresh');
+const searchContent=document.getElementById('search-content');
+const searchStatusLabel=document.getElementById('search-status');
+const searchPageSize=150;
+let searchPollTimer, searchQueryTimer;
+let searchRequest=0, searchStatusRequest=0;
+let lastSearchStatus=null;
+let searchOffset=0;
+let searchRefreshing=false;
+
+function openSearchPage(){
+  searchInput.focus();
+  pollSearchStatus();
+  if(searchInput.value.trim())requestSearchResults();
+}
+
+function renderSearchStatus(status){
+  const indexed=Number.isFinite(status.indexed)?status.indexed.toLocaleString('zh-CN'):'0';
+  const hasProgress=status.indexed>0;
+  if(status.state==='error')searchStatusLabel.textContent='文件索引失败。'+(status.error||'');
+  else if(status.state==='idle'||status.state==='indexing')searchStatusLabel.textContent=`${status.updatedAt?'正在刷新文件索引…':'正在建立文件索引…'}${hasProgress?` 已收录 ${indexed} 项。`:''}`;
+  else{
+    searchStatusLabel.textContent=`已索引 ${indexed} 个文件和文件夹`+
+      (status.skipped>0?` · 跳过 ${status.skipped.toLocaleString('zh-CN')} 个无法读取的条目`:'');
+  }
+  searchRefresh.disabled=searchRefreshing||status.state==='indexing';
+}
+
+async function pollSearchStatus(){
+  clearTimeout(searchPollTimer);
+  if(document.hidden)return;
+  const request=++searchStatusRequest;
+  try{
+    const status=await invoke('search:status');
+    if(request!==searchStatusRequest||currentPage!=='search')return;
+    const changed=!lastSearchStatus||lastSearchStatus.state!==status.state||lastSearchStatus.updatedAt!==status.updatedAt;
+    lastSearchStatus=status;
+    renderSearchStatus(status);
+    if(changed&&searchInput.value.trim()&&status.state!=='error')requestSearchResults();
+  }catch(error){
+    if(request!==searchStatusRequest||currentPage!=='search')return;
+    lastSearchStatus={state:'error',error:ipcErrorMessage(error)};
+    renderSearchStatus(lastSearchStatus);
+  }
+  if(request===searchStatusRequest&&currentPage==='search'&&!document.hidden){
+    searchPollTimer=setTimeout(pollSearchStatus,lastSearchStatus?.state==='indexing'?900:3500);
+  }
+}
+
+async function refreshSearchIndex(){
+  if(searchRefreshing)return;
+  searchRefreshing=true;
+  searchRefresh.disabled=true;
+  clearTimeout(searchPollTimer);
+  searchStatusRequest++;
+  searchStatusLabel.textContent='正在刷新文件索引…';
+  try{
+    const status=await invoke('search:refresh');
+    if(status?.state==='error')throw new Error(status.error||'无法刷新文件索引。');
+    lastSearchStatus=status;
+    renderSearchStatus(status);
+  }catch(error){
+    showToast('无法刷新文件索引。'+ipcErrorMessage(error),'danger');
+  }finally{
+    searchRefreshing=false;
+    searchRefresh.disabled=lastSearchStatus?.state==='indexing';
+    if(currentPage==='search')pollSearchStatus();
+  }
+}
+
+function queueSearch(){
+  searchOffset=0;
+  searchRequest++;
+  clearTimeout(searchQueryTimer);
+  if(!searchInput.value.trim())searchContent.replaceChildren();
+  else searchQueryTimer=setTimeout(requestSearchResults,100);
+}
+
+async function requestSearchResults(){
+  clearTimeout(searchQueryTimer);
+  const query=searchInput.value.trim();
+  if(!query||currentPage!=='search')return;
+  const request=++searchRequest;
+  const offset=searchOffset;
+  try{
+    const result=await invoke('search:query',{query,offset,limit:searchPageSize});
+    if(request!==searchRequest||currentPage!=='search')return;
+    if(result?.error||result?.state==='error'||!Array.isArray(result?.items))throw new Error(result?.error||'无法读取搜索结果。');
+    if(!result.items.length&&offset>0){
+      searchOffset=Math.max(0,(Math.ceil(result.total/searchPageSize)-1)*searchPageSize);
+      if(searchOffset!==offset){requestSearchResults();return;}
+    }
+    renderSearchResults(result,offset);
+  }catch(error){
+    if(request===searchRequest&&currentPage==='search'){
+      searchContent.innerHTML=errorState('文件查找失败。'+ipcErrorMessage(error),'requestSearchResults');
+    }
+  }
+}
+
+function renderSearchResults(result,offset){
+  const {items,total}=result;
+  if(!items.length){
+    const building=result.state==='indexing'||result.state==='idle';
+    searchContent.innerHTML=`<div class="note-banner">${building?'索引正在建立，搜索结果会自动更新。':'没有匹配的文件或文件夹。'}</div>`;
+    return;
+  }
+  const count=total.toLocaleString('zh-CN');
+  searchContent.innerHTML=`<div class="text-sm text-2 scan-meta">共 ${count} 项结果</div>
+    <div class="table-wrap"><table class="search-results"><thead><tr><th>名称</th><th>完整路径</th><th>操作</th></tr></thead><tbody>
+    ${items.map((item,index)=>`<tr>
+      <td><button type="button" class="disk-link" data-search-index="${index}" data-search-action="open" title="${escHtml(item.name)}">${item.isDirectory?'📁 ':''}${escHtml(item.name)}</button></td>
+      <td class="truncate" title="${escHtml(item.path)}">${escHtml(item.path)}</td>
+      <td><div class="flex gap-8"><button type="button" class="btn btn-secondary btn-sm" data-search-index="${index}" data-search-action="reveal">打开位置</button><button type="button" class="btn btn-secondary btn-sm" data-search-index="${index}" data-search-action="copy">复制路径</button></div></td>
+    </tr>`).join('')}
+    </tbody></table></div>
+    ${total>searchPageSize?`<div class="scan-pagination text-sm">
+      <span class="text-2">${(offset+1).toLocaleString('zh-CN')}–${(offset+items.length).toLocaleString('zh-CN')} / ${count}</span>
+      <button type="button" class="btn btn-secondary btn-sm" data-search-page="${Math.max(0,offset-searchPageSize)}" ${offset?'':'disabled'}>上一页</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-search-page="${offset+searchPageSize}" ${offset+items.length<total?'':'disabled'}>下一页</button>
+    </div>`:''}`;
+  searchContent.querySelector('table').addEventListener('click',event=>{
+    const button=event.target.closest('[data-search-action]');
+    if(button)actOnSearchResult(items[Number(button.dataset.searchIndex)].path,button.dataset.searchAction);
+  });
+  searchContent.querySelectorAll('[data-search-page]').forEach(button=>button.addEventListener('click',()=>{
+    searchOffset=Number(button.dataset.searchPage);
+    requestSearchResults();
+    document.getElementById('page-search').scrollTop=0;
+  }));
+}
+
+async function actOnSearchResult(path,action){
+  try{
+    if(action==='copy'){
+      await invoke('search:copyPath',{path});
+      showToast('已复制路径。','success');
+    }else await invoke('search:open',{path,reveal:action==='reveal'});
+  }catch(error){
+    showToast((action==='copy'?'复制路径失败。':'打开失败。')+ipcErrorMessage(error),'danger');
+  }
+}
+
+searchInput.addEventListener('input',event=>{if(!event.isComposing)queueSearch();});
+searchInput.addEventListener('compositionend',queueSearch);
+searchInput.addEventListener('keydown',event=>{
+  if(event.key==='Enter'&&!event.isComposing)requestSearchResults();
+});
+searchRefresh.addEventListener('click',refreshSearchIndex);
+document.addEventListener('visibilitychange',()=>{
+  clearTimeout(dashboardCpuTimer);
+  clearTimeout(searchPollTimer);
+  if(document.hidden)return;
+  if(currentPage==='search')pollSearchStatus();
+  else if(currentPage==='dashboard'&&document.getElementById('dash-cpu-usage'))refreshDashboardCpu(dashboardRequest);
+});
+/* ===== DISK PAGE ===== */
+const diskDriveSelect=document.getElementById('disk-drive-sel');
+const diskScanButton=document.getElementById('btn-disk-scan');
+const diskContent=document.getElementById('disk-content');
+const diskPageSize=200;
+let diskLoadingDrives=false, diskScanning=false, diskBrowsing=false;
+let diskResult=null, diskRootPath='';
+
+function updateDiskControls(){
+  diskDriveSelect.disabled=diskLoadingDrives||diskScanning||diskBrowsing||!diskDriveSelect.value;
+  diskScanButton.disabled=diskDriveSelect.disabled;
+  diskScanButton.textContent=diskScanning?'正在分析…':diskResult?'重新分析':'分析整盘';
+}
+
+function showDiskPrompt(){
+  diskContent.innerHTML='<div class="note-banner">选择盘符后开始分析。</div>';
+}
+
+async function loadDiskDrives(){
+  if(diskLoadingDrives||diskScanning||diskBrowsing)return;
+  diskLoadingDrives=true;
+  updateDiskControls();
+  if(!diskResult)diskContent.innerHTML=loading('正在读取磁盘…');
+  try{
+    const drives=await invoke('disk:listDrives');
+    const previous=diskDriveSelect.value;
+    const options=drives.filter(d=>/^[a-z]:$/i.test(d.letter)).map(d=>{
+      const letter=d.letter.toUpperCase();
+      const label=d.label?' '+d.label:'';
+      return new Option(letter+label+(d.size>0?' · '+formatSize(d.free)+' 可用':''),letter+'\\');
+    });
+    diskDriveSelect.replaceChildren(...(options.length?options:[new Option('暂无可用磁盘','')]));
+    if(options.some(option=>option.value===previous))diskDriveSelect.value=previous;
+    if(diskResult&&diskDriveSelect.value!==diskRootPath)diskResult=null;
+    if(!options.length)diskContent.innerHTML=errorState('未检测到可分析的磁盘。','loadDiskDrives');
+    else if(!diskResult)showDiskPrompt();
+  }catch(e){
+    if(!diskResult)diskDriveSelect.replaceChildren(new Option('无法读取磁盘',''));
+    if(diskResult)showToast('读取磁盘失败。'+ipcErrorMessage(e),'danger');
+    else diskContent.innerHTML=errorState('读取磁盘失败。'+ipcErrorMessage(e),'loadDiskDrives');
+  }finally{
+    diskLoadingDrives=false;
+    updateDiskControls();
+  }
+}
+
+diskDriveSelect.addEventListener('change',()=>{
+  diskResult=null;
+  showDiskPrompt();
+  updateDiskControls();
+});
+
+async function startDiskScan(){
+  const rootPath=diskDriveSelect.value;
+  if(!rootPath||diskLoadingDrives||diskScanning||diskBrowsing)return;
+  diskScanning=true;
+  diskResult=null;
+  diskRootPath=rootPath;
+  updateDiskControls();
+  diskContent.innerHTML='<div class="card" role="status"><div class="progress-wrap disk-scan-progress mb-8"><div class="progress-bar"></div></div><div id="disk-scan-progress-text" class="text-sm text-2"></div></div>';
+  document.getElementById('disk-scan-progress-text').textContent='正在分析 '+rootPath;
+  try{
+    diskResult=await invoke('disk:startScan',{rootPath,limit:diskPageSize});
+    renderDiskTree();
+  }catch(e){
+    diskContent.innerHTML=errorState('分析失败。'+ipcErrorMessage(e),'startDiskScan');
+  }finally{
+    diskScanning=false;
+    updateDiskControls();
+  }
+}
+
+if(window.api?.on)window.api.on('disk:progress',({rootPath,files,dirs,skipped})=>{
+  if(!diskScanning||(rootPath&&rootPath!==diskRootPath))return;
+  const status=document.getElementById('disk-scan-progress-text');
+  if(!status)return;
+  const counts=[];
+  if(Number.isFinite(files))counts.push(files.toLocaleString()+' 个文件');
+  if(Number.isFinite(dirs))counts.push(dirs.toLocaleString()+' 个文件夹');
+  if(skipped>0)counts.push(skipped.toLocaleString()+' 项已跳过');
+  status.textContent='正在分析 '+diskRootPath+(counts.length?' · '+counts.join(' · '):'');
+});
+
+async function loadDiskDir(dirPath,offset=0){
+  if(diskBrowsing||diskScanning||diskLoadingDrives||!diskResult)return;
+  diskBrowsing=true;
+  diskContent.setAttribute('aria-busy','true');
+  updateDiskControls();
+  try{
+    const result=await invoke('disk:scanDir',{dirPath,rootPath:diskRootPath,offset,limit:diskPageSize});
+    diskResult=result;
+    renderDiskTree();
+    document.getElementById('page-disk').scrollTop=0;
+    diskContent.querySelector('.disk-breadcrumbs').focus({preventScroll:true});
+  }catch(e){
+    showToast('读取目录失败。'+ipcErrorMessage(e),'danger');
+  }finally{
+    diskBrowsing=false;
+    diskContent.removeAttribute('aria-busy');
+    updateDiskControls();
+  }
+}
+
+function diskBreadcrumbs(currentPath){
+  let full=diskRootPath;
+  return [{name:diskRootPath,path:full},...currentPath.slice(diskRootPath.length).split('\\').filter(Boolean).map(name=>{
+    full=full.endsWith('\\')?full+name:full+'\\'+name;
+    return {name,path:full};
+  })];
+}
+
+diskContent.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-disk-open],button[data-disk-item],button[data-disk-crumb],button[data-disk-offset]');
+  if(!button||!diskResult)return;
+  if(button.dataset.diskOpen!==undefined){
+    const item=diskResult.items[Number(button.dataset.diskOpen)];
+    if(item)openFolder(item.path,item.isDir);
+  }else if(button.dataset.diskItem!==undefined){
+    const item=diskResult.items[Number(button.dataset.diskItem)];
+    if(item?.isDir)loadDiskDir(item.path);
+  }else if(button.dataset.diskCrumb!==undefined){
+    const crumb=diskBreadcrumbs(diskResult.path)[Number(button.dataset.diskCrumb)];
+    if(crumb)loadDiskDir(crumb.path);
+  }else{
+    loadDiskDir(diskResult.path,Number(button.dataset.diskOffset));
+  }
+});
+
+function renderDiskTree(){
+  const {path:currentPath,items,bytes,sizeStr,skipped,offset,totalItems}=diskResult;
+  const breadcrumbs=diskBreadcrumbs(currentPath);
+  const lastCrumb=breadcrumbs.length-1;
+  const end=offset+items.length;
+  const rows=items.map((item,i)=>{
+    const share=bytes>0?Math.min(100,item.bytes/bytes*100):0;
+    const name=item.isDir
+      ? `<button type="button" class="disk-link" data-disk-item="${i}">${escHtml(item.name)}</button>`
+      : escHtml(item.name);
+    return `<tr>
+      <td>${name}</td><td class="text-xs text-3">${item.isDir?'文件夹':'文件'}</td>
+      <td class="disk-size">${escHtml(item.sizeStr||formatSize(item.bytes))}</td>
+      <td><div class="disk-share">
+        <div class="progress-wrap" aria-hidden="true"><div class="progress-bar" style="width:${share}%"></div></div>
+        <span class="disk-size text-xs">${share.toFixed(1)}%</span>
+      </div></td>
+      <td class="disk-explorer-cell"><button type="button" class="btn btn-secondary btn-sm" data-disk-open="${i}" aria-label="打开 ${escHtml(item.name)} 的位置">打开位置</button></td>
+    </tr>`;
+  }).join('');
+  const breadcrumbLinks=breadcrumbs.map((crumb,i)=>{
+    const name=escHtml(crumb.name);
+    return i===lastCrumb?`<span aria-current="location">${name}</span>`:
+      `<button type="button" class="disk-link" data-disk-crumb="${i}">${name}</button>`;
+  }).join('<span class="text-3" aria-hidden="true">›</span>');
+  diskContent.innerHTML=`<div class="card">
+    <nav class="disk-breadcrumbs text-sm" aria-label="目录路径" tabindex="-1">${breadcrumbLinks}</nav>
+    <div class="disk-results-meta text-sm text-2">
+      <span>文件大小合计 ${escHtml(sizeStr||formatSize(bytes))}</span><span>${totalItems.toLocaleString()} 个直接子项</span>
+    </div>
+    ${skipped>0?`<div class="note-banner warning">已跳过 ${skipped.toLocaleString()} 个无法读取的条目或目录链接。</div>`:''}
+    ${items.length?`<div class="table-wrap"><table>
+      <thead><tr><th>名称</th><th>类型</th><th>大小</th><th>占当前目录</th><th>操作</th></tr></thead><tbody>${rows}</tbody>
+    </table></div>`:'<div class="text-sm text-2">此目录没有可显示的条目。</div>'}
+    ${totalItems>diskPageSize?`<div class="disk-pagination text-sm">
+      <span class="text-2">${(offset+1).toLocaleString()}–${end.toLocaleString()} / ${totalItems.toLocaleString()}</span>
+      <button type="button" class="btn btn-secondary btn-sm" data-disk-offset="${Math.max(0,offset-diskPageSize)}" ${offset>0?'':'disabled'}>上一页</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-disk-offset="${end}" ${end<totalItems?'':'disabled'}>下一页</button>
+    </div>`:''}
+  </div>`;
+}
+/* ===== BIG FILE ADVICE ENGINE ===== */
+// Returns HTML badge+tip for a scanned large file.
+function getBigfileAdvice(file){
+  const p=(file.path||'').toLowerCase().replace(/\//g,'\\');
+  const name=(file.name||'').toLowerCase();
+  const ext=(file.ext||'').toLowerCase();
+  // 1. System-protected (deletable flag set by main process)
+  if(file.deletable===false){
+    return '<span class="advice-badge adv-danger">🚫 禁止删除</span><div class="advice-tip">系统保护文件，删除可能导致系统崩溃</div>';
+  }
+  // 2. Windows core directories
+  if(/\\windows\\system32\\|\\windows\\syswow64\\|\\windows\\winsxs\\/.test(p)){
+    return '<span class="advice-badge adv-danger">🚫 禁止删除</span><div class="advice-tip">系统核心目录，严禁删除</div>';
+  }
+  if(/\\windows\\assembly\\|\\windows\\servicing\\|\\windows\\microsoft\.net\\/.test(p)){
+    return '<span class="advice-badge adv-danger">🚫 禁止删除</span><div class="advice-tip">系统运行时文件，严禁删除</div>';
+  }
+  // 3. Windows (non-critical subdirs are still orange)
+  if(/^[a-z]:\\windows\\/.test(p)&&!/\\windows\\temp\\|\\windows\\prefetch\\/.test(p)){
+    return '<span class="advice-badge adv-warn">⚠️ 谨慎</span><div class="advice-tip">Windows 目录，请先确认文件用途再操作</div>';
+  }
+  // 4. Windows Temp — safe
+  if(/\\windows\\temp\\|\\windows\\prefetch\\/.test(p)){
+    return '<span class="advice-badge adv-safe">✅ 放心删除</span><div class="advice-tip">系统临时文件，可安全清理</div>';
+  }
+  // 5. Program Files — risky
+  if(/\\program files\\|\\program files \(x86\)\\|\\programdata\\/.test(p)){
+    return '<span class="advice-badge adv-warn">⚠️ 核对后删除</span><div class="advice-tip">软件安装目录，直接删除可能导致软件异常</div>';
+  }
+  // 6. WeChat / QQ / social apps
+  if(/\\wechat files\\|\\tencent files\\|\\dingtalk\\|\\weixin\\|\\钉钉\\/.test(p)){
+    return '<span class="advice-badge adv-warn">⚠️ 聊天数据</span><div class="advice-tip">聊天数据，建议通过"数据迁移"移至 D 盘，而非直接删除</div>';
+  }
+  // 7. Downloads folder
+  if(/\\downloads\\|\\下载\\/.test(p)){
+    return '<span class="advice-badge adv-safe">✅ 放心删除</span><div class="advice-tip">下载目录文件，确认不再需要后可安全删除</div>';
+  }
+  // 8. Virtual machine disks
+  if(ext==='虚拟盘'||/\.vhd$|\.vhdx$|\.vmdk$|\.qcow2$/.test(name)){
+    return '<span class="advice-badge adv-warn">⚠️ 核对后删除</span><div class="advice-tip">虚拟机磁盘文件，确认不再使用后可删除</div>';
+  }
+  // 9. ISO / image files
+  if(ext==='镜像'||/\.iso$|\.img$/.test(name)){
+    return '<span class="advice-badge adv-safe">✅ 放心删除</span><div class="advice-tip">系统镜像文件，安装完毕后可安全删除</div>';
+  }
+  // 10. Archives in user folder
+  if(ext==='压缩包'){
+    return '<span class="advice-badge adv-safe">✅ 通常可删</span><div class="advice-tip">压缩包，解压并确认内容后可安全删除</div>';
+  }
+  // 11. Videos
+  if(ext==='视频'){
+    return '<span class="advice-badge adv-info">💡 建议归档</span><div class="advice-tip">视频文件较大，可考虑移至外部存储或 D 盘</div>';
+  }
+  // 12. Documents
+  if(ext==='文档'){
+    return '<span class="advice-badge adv-warn">⚠️ 核对后删除</span><div class="advice-tip">文档文件，请确认已有备份后再删除</div>';
+  }
+  // 13. Executables
+  if(ext==='.exe'||ext==='.msi'||ext==='.msix'){
+    return '<span class="advice-badge adv-safe">✅ 通常可删</span><div class="advice-tip">安装程序，安装完成后通常可安全删除</div>';
+  }
+  // Default
+  return '<span class="advice-badge adv-gray">❔ 请核对</span><div class="advice-tip">请确认文件用途后再决定是否删除</div>';
+}
+
+/* ===== FILE SCAN PAGES ===== */
+const bigfilePageSize=200;
+const duplicatePageSize=20;
+const duplicateFilePageSize=100;
+let bigfileMinMB=100;
+let bigfileResult=null, duplicateResult=null;
+let readingFileScan=false, recyclingFiles=false;
+let bigfilePage=0, duplicatePage=0;
+let duplicateExpanded=new Map();
+let selectedDuplicates=new Set();
+
+function ipcErrorMessage(error){
+  return String(error?.message||error).replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/,'');
+}
+
+function beginFileScan(kind,content,initial){
+  content.innerHTML='<div class="card" role="status"><div class="progress-wrap disk-scan-progress mb-8" aria-hidden="true"><div class="progress-bar"></div></div><div class="text-sm text-2" data-scan-message></div></div>';
+  content.querySelector('[data-scan-message]').textContent=initial;
+  const progress=content.querySelector('.progress-wrap');
+  const bar=progress.firstElementChild;
+  return window.api?.on('scan:progress',update=>{
+    if(update?.kind!==kind)return;
+    progress.classList.toggle('disk-scan-progress',!Number.isFinite(update.pct));
+    bar.style.width=Number.isFinite(update.pct)?Math.max(0,Math.min(100,update.pct))+'%':'';
+    if(update.message)content.querySelector('[data-scan-message]').textContent=update.message;
+  });
+}
+
+function setScanButtonsDisabled(value){
+  document.getElementById('bigfile-scan-btn').disabled=value;
+  updateDuplicateControls();
+}
+
+function fileScanSummary(result,selectedDirectory=false){
+  const listRoots=roots=>Array.isArray(roots)?roots.filter(root=>typeof root==='string')
+    .map(root=>escHtml(root.replace(/[\\/]$/,''))):[];
+  const roots=listRoots(result.roots);
+  const failed=listRoots(result.failedRoots);
+  const count=result.scannedFiles;
+  const scanned=Number.isFinite(count)?'检查 '+count.toLocaleString('zh-CN')+' 个文件':'';
+  const successful=roots.filter(root=>!failed.includes(root));
+  const locations=successful.length?(selectedDirectory?'扫描目录 ':'扫描盘符 ')+successful.join('、'):'';
+  const duration=Number.isFinite(result.durationMs)?'耗时 '+formatScanTime(result.durationMs/1000):'';
+  const status=[locations,scanned,duration].filter(Boolean).join(' · ');
+  return (status?`<div class="text-sm text-2 scan-meta">${status}</div>`:'')+
+    (failed.length?`<div class="note-banner warning">无法扫描 ${failed.join('、')}。</div>`:'')+
+    (result.skipped>0?`<div class="note-banner warning">跳过了 ${Number(result.skipped).toLocaleString('zh-CN')} 个无法读取的条目或链接。</div>`:'');
+}
+
+function scanPagination(page,total,pageSize,handler){
+  const pages=Math.ceil(total/pageSize);
+  if(pages<=1)return'';
+  return `<div class="scan-pagination text-sm">
+    <span class="text-2">${page+1} / ${pages} 页</span>
+    <button type="button" class="btn btn-secondary btn-sm" onclick="${handler}(${page-1})" ${page===0?'disabled':''}>上一页</button>
+    <button type="button" class="btn btn-secondary btn-sm" onclick="${handler}(${page+1})" ${page===pages-1?'disabled':''}>下一页</button>
+  </div>`;
+}
+
+function selectBigfileChip(el,minMB){
+  if(recyclingFiles)return;
+  document.querySelectorAll('#bigfile-chips .chip').forEach(c=>c.classList.toggle('active',c===el));
+  bigfileMinMB=minMB;
+  bigfilePage=0;
+  if(bigfileResult)renderBigfiles();
+}
+
+async function loadBigfiles(){
+  if(readingFileScan||recyclingFiles)return;
+  const content=document.getElementById('bigfile-content');
+  readingFileScan=true;
+  _pageLoaded.bigfile=true;
+  setScanButtonsDisabled(true);
+  bigfileResult=null;
+  bigfilePage=0;
+  const unsubscribe=beginFileScan('bigfiles',content,'正在扫描本机各盘符中的大文件…');
+  try{
+    const result=await invoke('bigfiles:find',{minMB:100});
+    if(!Array.isArray(result?.files))throw new Error(result?.error||'未收到扫描结果。');
+    bigfileResult=result;
+    renderBigfiles();
+  }catch(error){
+    content.innerHTML=errorState('大文件扫描失败。'+ipcErrorMessage(error),'loadBigfiles');
+  }finally{
+    unsubscribe?.();
+    readingFileScan=false;
+    setScanButtonsDisabled(false);
+  }
+}
+
+function setBigfilePage(page){
+  if(recyclingFiles||!bigfileResult)return;
+  bigfilePage=Math.max(0,page);
+  renderBigfiles();
+  document.getElementById('page-bigfile').scrollTop=0;
+}
+
+function renderBigfiles(){
+  const content=document.getElementById('bigfile-content');
+  const files=bigfileResult.files.filter(file=>file.bytes>=bigfileMinMB*1048576);
+  const summary=fileScanSummary(bigfileResult);
+  if(!files.length){
+    content.innerHTML=summary+'<div class="note-banner">未发现符合当前大小筛选的文件。</div>';
+    return;
+  }
+  bigfilePage=Math.min(bigfilePage,Math.ceil(files.length/bigfilePageSize)-1);
+  const start=bigfilePage*bigfilePageSize;
+  const pageFiles=files.slice(start,start+bigfilePageSize);
+  content.innerHTML=`${summary}<div class="card">
+    <div class="flex items-center justify-between mb-8">
+      <span class="text-sm text-2">共找到 ${files.length.toLocaleString('zh-CN')} 个大文件</span>
+      <button class="btn btn-danger btn-sm" id="bf-del-btn" disabled>移入回收站</button>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>选择</th><th>文件名</th><th>路径</th><th>类型</th><th>修改时间</th><th>大小</th><th>删除建议</th><th>位置</th></tr></thead>
+      <tbody>${pageFiles.map((file,i)=>`<tr>
+        <td><input type="checkbox" class="bf-chk" data-index="${i}" aria-label="选择 ${escHtml(file.name)}" ${file.deletable===false?'disabled':''}></td>
+        <td class="truncate" title="${escHtml(file.name)}">${escHtml(file.name)}</td>
+        <td class="truncate" title="${escHtml(file.path)}">${escHtml(file.path)}</td>
+        <td>${escHtml(file.ext||'–')}</td>
+        <td class="text-xs text-3">${file.mtime?new Date(file.mtime).toLocaleDateString('zh-CN'):'–'}</td>
+        <td><strong>${formatSize(file.bytes)}</strong></td>
+        <td class="advice-cell">${getBigfileAdvice(file)}</td>
+        <td><button type="button" class="btn btn-secondary btn-sm" data-open-file="${i}">打开位置</button></td>
+      </tr>`).join('')}</tbody>
+    </table></div>
+    ${scanPagination(bigfilePage,files.length,bigfilePageSize,'setBigfilePage')}
+    <div id="bf-footer" class="text-xs text-3 mt-12">已选 0 个文件</div>
+  </div>`;
+  const getSelected=()=>[...content.querySelectorAll('.bf-chk:checked')].map(cb=>pageFiles[Number(cb.dataset.index)]);
+  const deleteButton=content.querySelector('#bf-del-btn');
+  content.querySelector('table').addEventListener('change',()=>{
+    const selected=getSelected();
+    const bytes=selected.reduce((sum,file)=>sum+file.bytes,0);
+    content.querySelector('#bf-footer').textContent=`已选 ${selected.length} 个文件，共 ${formatSize(bytes)}`;
+    deleteButton.disabled=!selected.length||recyclingFiles;
+  });
+  content.querySelectorAll('[data-open-file]').forEach(button=>{
+    button.addEventListener('click',()=>openFolder(pageFiles[Number(button.dataset.openFile)].path));
+  });
+  deleteButton.addEventListener('click',()=>recycleScanFiles('bigfiles',getSelected().map(file=>file.path),deleted=>{
+    bigfileResult.files=bigfileResult.files.filter(file=>!deleted.has(file.path));
+    renderBigfiles();
+  }));
+}
+
+async function openFolder(path,openDirectory=false){
+  try{
+    const result=await invoke(openDirectory?'shell:openDirectory':'shell:openFolder',{path});
+    if(result?.success===false)throw new Error(result.error);
+  }catch(error){
+    showToast((openDirectory?'打开目录失败。':'打开文件位置失败。')+ipcErrorMessage(error),'danger');
+  }
+}
+
+async function recycleScanFiles(kind,paths,update){
+  if(recyclingFiles||readingFileScan||!paths.length)return;
+  if(!confirm(`将所选 ${paths.length} 个文件移入回收站？`))return;
+  recyclingFiles=true;
+  setScanButtonsDisabled(true);
+  const content=document.getElementById(kind==='dup'?'dup-content':'bigfile-content');
+  const enabled=[...content.querySelectorAll('button:not(:disabled),input:not(:disabled)')];
+  enabled.forEach(control=>control.disabled=true);
+  try{
+    const result=await invoke(kind+':delete',{paths});
+    const deleted=new Set(result?.deletedPaths??(result?.success?paths:[]));
+    const failed=paths.length-deleted.size;
+    if(deleted.size)update(deleted);
+    if(failed)showToast(`${deleted.size} 个文件已移入回收站，${failed} 个未能移入。`,'warning');
+    else showToast(`已将 ${deleted.size} 个文件移入回收站。`,'success');
+  }catch(error){
+    showToast('无法移入回收站。'+ipcErrorMessage(error),'danger');
+  }finally{
+    recyclingFiles=false;
+    setScanButtonsDisabled(false);
+    enabled.forEach(control=>control.disabled=false);
+  }
+}
+
+let duplicateDirectory=null;
+let duplicatePickingDirectory=false;
+let duplicateEstimateRequest=0;
+
+function updateDuplicateControls(){
+  const busy=readingFileScan||recyclingFiles||duplicatePickingDirectory;
+  document.getElementById('dup-scan-btn').disabled=busy;
+  document.getElementById('dup-select-dir').disabled=busy;
+  document.getElementById('dup-reset-dir').disabled=busy||!duplicateDirectory;
+}
+
+function formatScanTime(seconds){
+  const total=Math.max(1,Math.round(seconds));
+  const minutes=Math.floor(total/60);
+  const hours=Math.floor(minutes/60);
+  if(hours)return `${hours} 小时${minutes%60?` ${minutes%60} 分钟`:''}`;
+  if(minutes)return `${minutes} 分钟${total%60?` ${total%60} 秒`:''}`;
+  return `${total} 秒`;
+}
+
+async function loadDuplicateEstimate(){
+  const request=++duplicateEstimateRequest;
+  const el=document.getElementById('dup-estimate');
+  el.textContent='正在估算全盘扫描时间…';
+  try{
+    const estimate=await invoke('dup:estimate');
+    if(request!==duplicateEstimateRequest)return;
+    if(!Number.isFinite(estimate?.minSeconds)||!Number.isFinite(estimate?.maxSeconds))throw new Error();
+    el.textContent=`预计全盘扫描耗时 ${formatScanTime(estimate.minSeconds)} 至 ${formatScanTime(estimate.maxSeconds)}`+
+      (estimate.historical?'（根据上次全盘扫描）':'（根据磁盘已用空间估算）');
+  }catch{
+    if(request===duplicateEstimateRequest)el.textContent='暂时无法估算全盘扫描时间。';
+  }
+}
+
+function setDuplicateDirectory(directory){
+  if(readingFileScan||recyclingFiles||directory===duplicateDirectory)return;
+  duplicateDirectory=directory;
+  duplicateEstimateRequest++;
+  const scope=document.getElementById('dup-scope-path');
+  scope.textContent=directory||'本机全部磁盘';
+  scope.title=directory||'';
+  duplicateResult=null;
+  document.getElementById('dup-content').replaceChildren();
+  updateDuplicateControls();
+  if(directory)document.getElementById('dup-estimate').textContent='扫描所选目录及其子目录。';
+  else loadDuplicateEstimate();
+}
+
+async function selectDuplicateDirectory(){
+  if(readingFileScan||recyclingFiles||duplicatePickingDirectory)return;
+  duplicatePickingDirectory=true;
+  updateDuplicateControls();
+  try{
+    const directory=await invoke('dialog:openDir',{purpose:'duplicates'});
+    if(typeof directory==='string')setDuplicateDirectory(directory);
+  }catch(error){
+    showToast('无法选择扫描目录。'+ipcErrorMessage(error),'danger');
+  }finally{
+    duplicatePickingDirectory=false;
+    updateDuplicateControls();
+  }
+}
+
+async function startDupFind(){
+  if(readingFileScan||recyclingFiles||duplicatePickingDirectory)return;
+  const content=document.getElementById('dup-content');
+  const directory=duplicateDirectory;
+  readingFileScan=true;
+  setScanButtonsDisabled(true);
+  duplicateResult=null;
+  duplicatePage=0;
+  dupSmartActive=false;
+  duplicateExpanded.clear();
+  selectedDuplicates.clear();
+  const unsubscribe=beginFileScan('dup',content,directory?'正在扫描所选目录并查找重复文件…':'正在扫描本机各盘符并查找重复文件…');
+  try{
+    const result=await invoke('dup:find',{directory});
+    if(!Array.isArray(result?.groups))throw new Error(result?.error||'未收到扫描结果。');
+    // Sort groups by single-file size (largest first), as requested.
+    result.groups.sort((a,b)=>(b.bytes||0)-(a.bytes||0));
+    duplicateResult=result;
+    renderDupResult();
+    if(!directory)loadDuplicateEstimate();
+  }catch(error){
+    content.innerHTML=errorState('重复文件扫描失败。'+ipcErrorMessage(error),'startDupFind');
+  }finally{
+    unsubscribe?.();
+    readingFileScan=false;
+    setScanButtonsDisabled(false);
+  }
+}
+
+function setDuplicatePage(page){
+  if(recyclingFiles||!duplicateResult)return;
+  duplicatePage=Math.max(0,page);
+  // Keep selectedDuplicates intact across pages — do NOT clear here.
+  duplicateExpanded.clear();
+  renderDupResult();
+  document.getElementById('page-dup').scrollTop=0;
+}
+
+function showMoreDuplicates(index){
+  if(recyclingFiles)return;
+  duplicateExpanded.set(index,(duplicateExpanded.get(index)||duplicateFilePageSize)+duplicateFilePageSize);
+  renderDupResult();
+}
+
+function renderDupResult(){
+  const content=document.getElementById('dup-content');
+  const {groups}=duplicateResult;
+  const summary=fileScanSummary(duplicateResult,!!duplicateDirectory);
+  if(!groups.length){
+    content.innerHTML=summary+'<div class="note-banner">在已读取的文件中未发现重复内容。</div>';
+    return;
+  }
+  duplicatePage=Math.min(duplicatePage,Math.ceil(groups.length/duplicatePageSize)-1);
+  const start=duplicatePage*duplicatePageSize;
+  const visibleGroups=groups.slice(start,start+duplicatePageSize);
+  const totalWaste=groups.reduce((sum,group)=>sum+(group.files.length-1)*group.bytes,0);
+  content.innerHTML=`${summary}
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-label">重复组数</div><div class="stat-value">${groups.length.toLocaleString('zh-CN')}</div></div>
+      <div class="stat-card"><div class="stat-label">重复数据量</div><div class="stat-value">${formatSize(totalWaste)}</div></div>
+    </div>
+    <div class="flex items-center gap-8 mb-12">
+      <button class="btn btn-secondary btn-sm" id="dup-smart-btn" onclick="dupSmartSelect()">${dupSmartActive?'✕ 取消智能选择':'✨ 智能选择'}</button>
+      <button class="btn btn-danger btn-sm" id="dup-del-btn" ${selectedDuplicates.size?'':'disabled'}>移入回收站</button>
+      <span class="text-sm text-2" id="dup-selected">已选 ${selectedDuplicates.size} 个文件（跨所有页）</span>
+      <span class="text-sm text-3">每组至少保留一份。</span>
+    </div>
+    <div id="dup-groups">${visibleGroups.map((group,index)=>{
+      const groupIndex=start+index;
+      const shown=duplicateExpanded.get(groupIndex)||duplicateFilePageSize;
+      return `<div class="card mb-12">
+        <div class="card-title" style="justify-content:space-between;">
+          <span>${group.files.length.toLocaleString('zh-CN')} 个相同文件 · 每份 ${formatSize(group.bytes)}</span>
+          <button class="btn btn-secondary btn-sm" onclick="dupSelectGroupCopies(${groupIndex})">全选本组副本</button>
+        </div>
+        <div class="table-wrap"><table class="dup-file-table">
+          <thead><tr><th>选择</th><th>文件名</th><th>路径</th><th>修改时间</th><th>大小</th><th>操作</th></tr></thead>
+          <tbody>${group.files.slice(0,shown).map((file,fileIndex)=>`<tr>
+            <td><input type="checkbox" class="dup-chk" data-gi="${groupIndex}" data-fi="${fileIndex}" aria-label="选择 ${escHtml(file.name)}" ${selectedDuplicates.has(file.path)?'checked':''} ${file.deletable===false?'disabled':''}></td>
+            <td class="truncate" title="${escHtml(file.name)}">${escHtml(file.name)}</td>
+            <td class="truncate" title="${escHtml(file.path)}">${escHtml(file.path)}</td>
+            <td class="text-xs text-3">${file.mtime?new Date(file.mtime).toLocaleDateString('zh-CN'):'–'}</td>
+            <td>${formatSize(file.bytes)}</td>
+            <td><button type="button" class="btn btn-secondary btn-sm" data-dup-open data-gi="${groupIndex}" data-fi="${fileIndex}" aria-label="打开 ${escHtml(file.name)} 的位置">打开位置</button></td>
+          </tr>`).join('')}</tbody>
+        </table></div>
+        ${shown<group.files.length?`<button type="button" class="btn btn-secondary btn-sm mt-8" onclick="showMoreDuplicates(${groupIndex})">显示更多（${shown} / ${group.files.length}）</button>`:''}
+      </div>`;
+    }).join('')}</div>
+    ${scanPagination(duplicatePage,groups.length,duplicatePageSize,'setDuplicatePage')}`;
+  const deleteButton=content.querySelector('#dup-del-btn');
+  const groupsList=content.querySelector('#dup-groups');
+  groupsList.addEventListener('click',event=>{
+    const button=event.target.closest('button[data-dup-open]');
+    if(!button)return;
+    const file=groups[Number(button.dataset.gi)]?.files[Number(button.dataset.fi)];
+    if(file)openFolder(file.path);
+  });
+  groupsList.addEventListener('change',event=>{
+    const checkbox=event.target;
+    if(!checkbox.matches('.dup-chk'))return;
+    const group=groups[Number(checkbox.dataset.gi)];
+    const file=group.files[Number(checkbox.dataset.fi)];
+    if(checkbox.checked&&group.files.every(item=>item===file||selectedDuplicates.has(item.path))){
+      checkbox.checked=false;
+      showToast('每组至少保留一份文件。','warning');
+      return;
+    }
+    if(checkbox.checked)selectedDuplicates.add(file.path);
+    else selectedDuplicates.delete(file.path);
+    dupSmartActive=false; // manual change cancels smart mode
+    deleteButton.disabled=!selectedDuplicates.size;
+    content.querySelector('#dup-selected').textContent=`已选 ${selectedDuplicates.size} 个文件（跨所有页）`;
+  });
+  deleteButton.addEventListener('click',()=>recycleScanFiles('dup',[...selectedDuplicates],deleted=>{
+    duplicateResult.groups=groups.map(group=>({...group,files:group.files.filter(file=>!deleted.has(file.path))}))
+      .filter(group=>group.files.length>=2);
+    duplicateExpanded.clear();
+    selectedDuplicates.clear();
+    renderDupResult();
+  }));
+}
+
+/* ===== DUPLICATE SMART SELECT ===== */
+// true = smart mode is active
+let dupSmartActive = false;
+
+function dupSmartSelect(){
+  if(!duplicateResult) return;
+  if(dupSmartActive){
+    // Cancel: clear only the paths that were on the CURRENT page
+    const start = duplicatePage * duplicatePageSize;
+    const pageGroups = duplicateResult.groups.slice(start, start + duplicatePageSize);
+    for(const group of pageGroups){
+      for(const file of group.files) selectedDuplicates.delete(file.path);
+    }
+    dupSmartActive = false;
+    renderDupResult();
+    showToast('已取消智能选择');
+    return;
+  }
+  // Smart-select only the CURRENT page
+  dupSmartActive = true;
+  const socialRe=/\\wechat files\\|\\tencent files\\|\\dingtalk\\|\\weixin\\|\\qq\\|\\钉钉\\/i;
+  const start = duplicatePage * duplicatePageSize;
+  const pageGroups = duplicateResult.groups.slice(start, start + duplicatePageSize);
+  let added = 0;
+  for(const group of pageGroups){
+    const files = group.files;
+    if(files.length < 2) continue;
+    const ranked = [...files].sort((a,b)=>{
+      const as=socialRe.test(a.path)?1:0, bs=socialRe.test(b.path)?1:0;
+      if(as !== bs) return as - bs;
+      return (b.mtime||0) - (a.mtime||0);
+    });
+    for(let i=1; i<ranked.length; i++){
+      if(ranked[i].deletable !== false){ selectedDuplicates.add(ranked[i].path); added++; }
+    }
+  }
+  renderDupResult();
+  showToast(`已智能选择本页 ${added} 个副本（优先保留非社交目录/最新文件）`,'success');
+}
+
+// Select all non-keep copies within a single group (same logic as smart select but per-group)
+function dupSelectGroupCopies(groupIndex){
+  if(!duplicateResult) return;
+  const group = duplicateResult.groups[groupIndex];
+  if(!group || group.files.length < 2) return;
+  const socialRe=/\\wechat files\\|\\tencent files\\|\\dingtalk\\|\\weixin\\|\\qq\\|\\钉钉\\/i;
+  const ranked = [...group.files].sort((a,b)=>{
+    const as=socialRe.test(a.path)?1:0, bs=socialRe.test(b.path)?1:0;
+    if(as !== bs) return as - bs;
+    return (b.mtime||0) - (a.mtime||0);
+  });
+  // Keep first, select the rest
+  let added = 0;
+  for(let i=1; i<ranked.length; i++){
+    if(ranked[i].deletable !== false){ selectedDuplicates.add(ranked[i].path); added++; }
+  }
+  renderDupResult();
+  showToast(`已选本组 ${added} 个副本`,'success');
+}
+let _appsData=null,_appsFilter='all';
+let loadingApps=false;
+let uninstallBusy=false;
+const uninstallDialog=document.getElementById('uninstall-dialog');
+const uninstallContent=document.getElementById('uninstall-dialog-content');
+const uninstallTitle=document.getElementById('uninstall-dialog-title');
+uninstallDialog.addEventListener('cancel',event=>{if(uninstallBusy)event.preventDefault();});
+async function loadApps(){
+  if(loadingApps)return;
+  const el=document.getElementById('apps-content');
+  loadingApps=true;
+  _pageLoaded.apps=true;
+  _appsData=null;
+  el.innerHTML=loading('正在读取已安装软件…');
+  try{
+    const apps=await invoke('apps:list');
+    if(!Array.isArray(apps))throw new Error(apps?.error||'未收到软件列表。');
+    _appsData=apps;
+    renderApps();
+  }catch(error){
+    el.innerHTML=errorState('读取已安装软件失败。'+ipcErrorMessage(error),'loadApps');
+  }finally{
+    loadingApps=false;
+  }
+}
+function filterApps(chip,filter){
+  document.querySelectorAll('#page-apps .chip').forEach(c=>c.classList.remove('active'));
+  chip.classList.add('active');
+  _appsFilter=filter;
+  if(_appsData)renderApps();
+}
+function renderApps(){
+  const el=document.getElementById('apps-content');
+  const apps=_appsFilter==='all'?_appsData:_appsData.filter(a=>Number.isFinite(a.daysSince)&&a.daysSince>=Number(_appsFilter));
+  if(!apps.length){
+    el.innerHTML='<div class="note-banner">'+(_appsFilter==='all'?'未发现已安装的软件。':'没有软件符合筛选条件。使用时间未知的软件不参与筛选。')+'</div>';
+    return;
+  }
+  const suggest=a=>{
+    const days=a.daysSince;
+    if(!Number.isFinite(days)||a.isSystem)return'';
+    if(days>365)return'<span class="badge b-red">建议卸载</span>';
+    if(days>180)return'<span class="badge b-orange">可考虑卸载</span>';
+    if(a.frequency==='low')return'<span class="badge b-gray">低频使用</span>';
+    return'';
+  };
+  el.innerHTML=`
+    <div class="note-banner">卸载完成后，可检查并清理能确认归属的残留目录和注册表项。</div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>软件名称</th><th>大小</th><th>安装位置</th><th>安装时间</th><th>最后使用</th><th>建议</th><th>操作</th></tr></thead>
+      <tbody>${apps.map((a,i)=>`
+        <tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <img class="app-icon-img" data-app-index="${i}" src="" alt="" width="20" height="20" style="width:20px;height:20px;border-radius:4px;flex-shrink:0;display:none;">
+              <div>
+                <div><strong>${escHtml(a.name)}</strong></div>
+                <div class="text-xs text-3">${escHtml(a.publisher||'')}</div>
+              </div>
+            </div>
+          </td>
+          <td class="text-xs" style="white-space:nowrap;font-weight:600">${a.bytes?formatSize(a.bytes):'-'}</td>
+          <td class="text-xs text-3 truncate" style="max-width:200px" title="${escHtml(a.installLocation||'')}">${escHtml(a.installLocation||'-')}</td>
+          <td class="text-xs text-3">${a.installDate?new Date(a.installDate).toLocaleDateString('zh-CN'):'-'}</td>
+          <td class="text-xs text-3">${a.daysSince!=null?a.daysSince+'天前':a.lastUsed?new Date(a.lastUsed).toLocaleDateString('zh-CN'):'未知'}</td>
+          <td>${suggest(a)}</td>
+          <td>${a.isSystem?'<span class="text-xs text-3">系统</span>':a.uninstallable?`<button class="btn btn-danger btn-sm" data-uninstall-index="${i}">卸载</button>`:'<span class="text-xs text-3">—</span>'}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table></div>`;
+  el.querySelectorAll('[data-uninstall-index]').forEach(button=>{
+    button.addEventListener('click',()=>uninstallApp(apps[Number(button.dataset.uninstallIndex)]));
+  });
+  // Load app icons asynchronously
+  const iconItems=apps.slice(0,60).map((a,i)=>({id:String(i),path:a.installLocation||''})).filter(x=>x.path);
+  if(iconItems.length){
+    invoke('icon:getBatch',iconItems).then(results=>{
+      for(const {id,dataUrl} of (results||[])){
+        if(!dataUrl)continue;
+        const img=el.querySelector(`.app-icon-img[data-app-index="${id}"]`);
+        if(img){img.src=dataUrl;img.style.display='';}
+      }
+    }).catch(()=>{});
+  }
+}
+function uninstallApp(app){
+  if(!app?.uninstallable||uninstallBusy)return;
+  uninstallTitle.textContent='卸载 '+app.name;
+  uninstallContent.innerHTML='<p>将打开此软件的卸载程序。卸载完成后，可检查残留目录和注册表项。</p><div class="dialog-actions"><form method="dialog"><button class="btn btn-secondary" autofocus>取消</button></form><button class="btn btn-danger" type="button" data-uninstall-confirm>开始卸载</button></div>';
+  uninstallContent.querySelector('[data-uninstall-confirm]').onclick=()=>runUninstall(app);
+  uninstallDialog.showModal();
+}
+
+async function runUninstall(app,pendingId){
+  if(uninstallBusy)return;
+  uninstallBusy=true;
+  uninstallContent.innerHTML=loading(pendingId?'正在确认卸载状态…':'正在等待卸载程序完成…');
+  try{
+    const result=await invoke('apps:uninstall',{id:app.id,pendingId});
+    if(result?.pending){
+      uninstallContent.innerHTML=`<p>${escHtml(result.message)}</p><div class="dialog-actions"><form method="dialog"><button class="btn btn-secondary">关闭</button></form><button type="button" class="btn btn-primary" data-uninstall-check>重新检查</button></div>`;
+      uninstallContent.querySelector('[data-uninstall-check]').onclick=()=>runUninstall(app,result.pendingId);
+      return;
+    }
+    if(!result?.success)throw new Error(result?.error||'无法确认卸载结果。');
+    loadApps();
+    renderUninstallLeftovers(result);
+  }catch(error){
+    showUninstallResult('未完成卸载',ipcErrorMessage(error));
+  }finally{uninstallBusy=false;}
+}
+
+function showUninstallResult(title,message){
+  uninstallTitle.textContent=title;
+  uninstallContent.innerHTML=`<p>${escHtml(message)}</p><form method="dialog" class="dialog-actions"><button class="btn btn-primary" autofocus>关闭</button></form>`;
+  uninstallContent.querySelector('button').focus();
+}
+
+function renderUninstallLeftovers(result){
+  uninstallTitle.textContent='检查卸载残留';
+  const leftovers=result.leftovers||[];
+  if(!leftovers.length){
+    showUninstallResult('已卸载','未找到可确认归属的残留。'+(result.message||''));
+    return;
+  }
+  uninstallContent.innerHTML=`<p>请选择要清理的项目。数据目录可能包含个人文件，删除后无法恢复。</p>
+    ${result.message?`<p class="text-2">${escHtml(result.message)}</p>`:''}
+    <div class="residue-list">${leftovers.map((item,i)=>`<label class="residue-option">
+      <input type="checkbox" data-residue-index="${i}"><span><strong>${item.type==='registry'?'注册表':'数据目录'}</strong><br>${escHtml(item.path)}</span>
+    </label>`).join('')}</div>
+    <div class="dialog-actions"><form method="dialog"><button class="btn btn-secondary">保留残留</button></form>
+      <button type="button" class="btn btn-danger" data-residue-clean disabled>清理所选</button></div>`;
+  const button=uninstallContent.querySelector('[data-residue-clean]');
+  const selected=()=>[...uninstallContent.querySelectorAll('[data-residue-index]:checked')].map(input=>leftovers[Number(input.dataset.residueIndex)].id);
+  uninstallContent.querySelector('.residue-list').onchange=()=>{button.disabled=!selected().length;};
+  button.onclick=()=>clearUninstallLeftovers(result.cleanupId,selected());
+}
+
+async function clearUninstallLeftovers(cleanupId,ids){
+  if(uninstallBusy||!ids.length)return;
+  uninstallBusy=true;
+  uninstallContent.innerHTML=loading('正在清理所选项目…');
+  try{
+    const result=await invoke('apps:cleanup',{cleanupId,ids});
+    if(result?.error)throw new Error(result.error);
+    const removed=result?.removed?.length||0;
+    const failed=result?.failed||[];
+    showUninstallResult(failed.length?'部分项目未能清理':'残留清理完成',`已清理 ${removed} 项${failed.length?'，未能清理 '+failed.length+' 项':''}。`);
+    if(failed.length){
+      const list=document.createElement('ul');
+      list.className='residue-list';
+      for(const item of failed){
+        const row=document.createElement('li');
+        row.className='residue-option';
+        row.textContent=item.path+'：'+item.error;
+        list.append(row);
+      }
+      uninstallContent.querySelector('form').before(list);
+    }
+  }catch(error){
+    showUninstallResult('残留清理失败',ipcErrorMessage(error));
+  }finally{uninstallBusy=false;}
+}
+/* ===== PERF PAGE ===== */
+const perfPageSize=20;
+let processItems=[], processPage=0, processRequest=0;
+let startupItems=[], startupPage=0, startupRequest=0;
+const startupUpdates=new Map();
+
+async function loadPerfPage(){
+  await Promise.all([loadPerfGauges(),loadProcesses(),loadStartup(),loadSuggestions()]);
+}
+function renderPerfGauge(label,value,unit,pct,detail,warningThreshold){
+  const hasMetric=Number.isFinite(pct);
+  const hasValue=Number.isFinite(value);
+  const bounded=hasMetric?Math.min(100,Math.max(0,pct)):0;
+  const color=bounded>80?'var(--danger)':bounded>warningThreshold?'var(--warning)':'var(--accent)';
+  const circumference=2*Math.PI*30;
+  const offset=circumference*(1-bounded/100);
+  return `<div class="perf-gauge-card">
+    <div class="perf-gauge-info">
+      <div class="perf-gauge-label">${label}</div>
+      <div class="perf-gauge-val" ${hasValue?`style="color:${color}"`:''}>
+        ${hasValue?`${value.toFixed(1)}<span class="stat-unit">${unit}</span>`:'暂不可用'}
+      </div>
+      ${hasMetric?`<div class="progress-wrap"><div class="progress-bar" style="width:${bounded}%;background:${color}"></div></div>`:''}
+      <div class="perf-gauge-sub mt-4">${escHtml(detail)}</div>
+    </div>
+    ${hasMetric?`<div class="perf-mini-ring" aria-hidden="true">
+      <svg viewBox="0 0 68 68"><circle cx="34" cy="34" r="30" stroke="var(--border)" stroke-width="6" fill="none"/><circle cx="34" cy="34" r="30" stroke="${color}" stroke-width="6" fill="none" stroke-dasharray="${circumference.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" stroke-linecap="round"/></svg>
+      <div class="perf-mini-ring-pct" style="color:${color}">${bounded.toFixed(0)}%</div>
+    </div>`:''}
+  </div>`;
+}
+
+async function loadPerfGauges(){
+  const el=document.getElementById('perf-gauges');
+  el.innerHTML='<div style="grid-column:1/-1">'+loading('正在读取 CPU 和内存用量…')+'</div>';
+  try{
+    const info=await invoke('sys:getInfo');
+    if(info?.success===false)throw new Error(info.error||'无法读取系统信息。');
+    const cpu=info?.cpu?.usagePct;
+    const model=info?.cpu?.model;
+    const ram=info?.ram?.usedGB;
+    const total=info?.ram?.totalGB;
+    const validTotal=Number.isFinite(total)&&total>0;
+    const ramPct=Number.isFinite(info?.ram?.usedPct)?info.ram.usedPct:
+      Number.isFinite(ram)&&validTotal?ram/total*100:null;
+    const ramDetail=validTotal?`总内存 ${total.toFixed(1)} GB`:'总内存暂不可用';
+    el.innerHTML=renderPerfGauge('CPU 使用率',cpu,'%',cpu,model&&model!=='Unknown'?model:'',50)+
+      renderPerfGauge('已用内存',ram,' GB',ramPct,ramDetail,60);
+  }catch(error){
+    el.innerHTML='<div style="grid-column:1/-1">'+errorState('读取 CPU 和内存信息失败。'+ipcErrorMessage(error),'loadPerfGauges')+'</div>';
+  }
+}
+
+async function loadProcesses(){
+  const el=document.getElementById('proc-content');
+  const request=++processRequest;
+  el.innerHTML=loading('正在读取进程列表…');
+  try{
+    const processes=await invoke('sys:getProcesses');
+    if(request!==processRequest)return;
+    if(!Array.isArray(processes))throw new Error(processes?.error||'未收到进程列表。');
+    processItems=[...processes].sort((a,b)=>(b.ramMB||0)-(a.ramMB||0));
+    renderProcesses();
+  }catch(error){
+    if(request===processRequest)el.innerHTML=errorState('读取运行进程失败。'+ipcErrorMessage(error),'loadProcesses');
+  }
+}
+function renderProcesses(page=processPage){
+  const el=document.getElementById('proc-content');
+  processPage=Math.max(0,Math.min(page,Math.ceil(processItems.length/perfPageSize)-1));
+  if(!processItems.length){el.innerHTML='<div class="note-banner">未读取到运行进程。</div>';return;}
+  const offset=processPage*perfPageSize;
+  const visibleItems=processItems.slice(offset,offset+perfPageSize);
+  el.innerHTML=`
+    <div class="table-wrap"><table>
+      <thead><tr><th>进程名称</th><th>PID</th><th>CPU%</th><th>内存 (MB)</th><th>类型</th><th>操作</th></tr></thead>
+      <tbody>${visibleItems.map((p,index)=>`
+        <tr class="${(p.ramMB||0)>300?'row-warn':''}">
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <img class="proc-icon-img" data-proc-pid="${p.pid}" src="" alt="" width="16" height="16" style="width:16px;height:16px;border-radius:3px;flex-shrink:0;display:none;">
+              <strong>${escHtml(p.name)}</strong>
+            </div>
+          </td>
+          <td class="text-xs text-3">${p.pid}</td>
+          <td>${Number.isFinite(p.cpu)?p.cpu.toFixed(1)+'%':'—'}</td>
+          <td>${Number.isFinite(p.ramMB)?p.ramMB.toFixed(0)+' MB':'—'}</td>
+          <td>${p.type==='system'?'<span class="badge b-gray">系统进程</span>':p.type==='user'?'<span class="badge b-blue">用户进程</span>':'—'}</td>
+          <td>${p.type==='user'&&p.canTerminate!==false?`<button class="btn btn-danger btn-sm" data-process-index="${index}">结束</button>`:'<span class="text-xs text-3">—</span>'}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table></div>
+    ${scanPagination(processPage,processItems.length,perfPageSize,'renderProcesses')}`;
+  el.querySelectorAll('[data-process-index]').forEach(button=>{
+    const process=visibleItems[Number(button.dataset.processIndex)];
+    button.addEventListener('click',()=>killProcess(process.pid,process.name));
+  });
+  // Load process icons async
+  const pIconItems=visibleItems.map(p=>({id:String(p.pid),path:p.execPath||''})).filter(x=>x.path);
+  if(pIconItems.length){
+    invoke('icon:getBatch',pIconItems).then(results=>{
+      for(const {id,dataUrl} of (results||[])){
+        if(!dataUrl)continue;
+        const img=el.querySelector(`.proc-icon-img[data-proc-pid="${id}"]`);
+        if(img){img.src=dataUrl;img.style.display='';}
+      }
+    }).catch(()=>{});
+  }
+}
+async function killProcess(pid,name){
+  if(!confirm(`确定要结束进程"${name}"(PID: ${pid})吗？`))return;
+  try{
+    const result=await invoke('sys:killProcess',{pid});
+    if(result?.success===false)throw new Error(result.error);
+    showToast('已结束进程 '+name,'success');
+    await loadPerfPage();
+  }catch(error){showToast('无法结束进程。'+ipcErrorMessage(error),'danger');}
+}
+async function loadStartup(){
+  const el=document.getElementById('startup-content');
+  const request=++startupRequest;
+  el.innerHTML=loading('正在读取启动项…');
+  try{
+    if(startupUpdates.size)await Promise.allSettled(startupUpdates.values());
+    if(request!==startupRequest)return;
+    const items=await invoke('sys:getStartupItems');
+    if(request!==startupRequest)return;
+    if(!Array.isArray(items))throw new Error(items?.error||'未收到启动项列表。');
+    startupItems=items;
+    renderStartup();
+  }catch(error){
+    if(request===startupRequest)el.innerHTML=errorState('读取启动项失败。'+ipcErrorMessage(error),'loadStartup');
+  }
+}
+function startupStatus(enabled){
+  return enabled===true?'已启用':enabled===false?'已禁用':'状态未知';
+}
+function renderStartup(page=startupPage){
+  const el=document.getElementById('startup-content');
+  startupPage=Math.max(0,Math.min(page,Math.ceil(startupItems.length/perfPageSize)-1));
+  if(!startupItems.length){el.innerHTML='<div class="note-banner">未找到开机启动项。</div>';return;}
+  const offset=startupPage*perfPageSize;
+  const visibleItems=startupItems.slice(offset,offset+perfPageSize);
+  el.innerHTML=`
+    <div class="note-banner warning">⚠️ 禁用系统关键启动项可能导致系统不稳定，请谨慎操作。建议只禁用第三方应用的启动项。</div>
+    <div class="table-wrap startup-table-wrap"><table class="startup-table">
+      <thead><tr><th>名称</th><th>启动命令</th><th>位置</th><th>类型</th><th>状态</th></tr></thead>
+      <tbody>${visibleItems.map((s,index)=>`
+        <tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <img class="startup-icon-img" data-startup-name="${escHtml(s.name)}" src="" alt="" width="16" height="16" style="width:16px;height:16px;border-radius:3px;flex-shrink:0;display:none;">
+              <strong class="startup-ellipsis" title="${escHtml(s.name)}">${escHtml(s.name)}</strong>
+            </div>
+          </td>
+          <td class="text-xs text-3"><span class="startup-ellipsis" title="${escHtml(s.command||'')}">${escHtml(s.command||'')}</span></td>
+          <td class="text-xs text-3"><span class="startup-ellipsis" title="${escHtml(s.location||'')}">${escHtml(s.location||'')}</span></td>
+          <td>${s.isSystem?'<span class="badge b-gray">系统项</span>':'<span class="badge b-blue">用户项</span>'}</td>
+          <td><div class="startup-control">
+            ${s.canDisable&&!s.isSystem&&typeof s.enabled==='boolean'?
+              `<label class="switch"><input type="checkbox" role="switch" aria-label="${escHtml(s.name)} 开机自启" data-startup-index="${offset+index}" ${s.enabled?'checked':''} ${startupUpdates.has(s)?'disabled':''}><span class="switch-track"></span></label>`:''}
+            <span class="text-xs text-3" data-startup-status>${startupStatus(s.enabled)}</span>
+          </div></td>
+        </tr>`).join('')}
+      </tbody>
+    </table></div>
+    ${scanPagination(startupPage,startupItems.length,perfPageSize,'renderStartup')}`;
+  el.querySelectorAll('[data-startup-index]').forEach(checkbox=>{
+    const item=startupItems[Number(checkbox.dataset.startupIndex)];
+    checkbox.addEventListener('change',()=>toggleStartup(checkbox,item));
+  });
+  // Load startup icons async
+  const sIconItems=visibleItems.map(s=>({id:s.name,path:s.command||''})).filter(x=>x.path);
+  if(sIconItems.length){
+    invoke('icon:getBatch',sIconItems).then(results=>{
+      for(const {id,dataUrl} of (results||[])){
+        if(!dataUrl)continue;
+        const escaped=id.replace(/["\\]/g,'\\$&');
+        const img=el.querySelector(`.startup-icon-img[data-startup-name="${escaped}"]`);
+        if(img){img.src=dataUrl;img.style.display='';}
+      }
+    }).catch(()=>{});
+  }
+}
+async function toggleStartup(cb,item){
+  const enable=cb.checked;
+  cb.disabled=true;
+  try{
+    const pending=invoke('sys:disableStartup',{name:item.name,location:item.location,type:item.type,fileName:item.fileName,enable});
+    startupUpdates.set(item,pending);
+    const result=await pending;
+    if(!result?.success||typeof result.enabled!=='boolean')throw new Error(result?.error||'无法确认启动项状态。');
+    item.enabled=result.enabled;
+    showToast(startupStatus(item.enabled)+' '+item.name,'success');
+    loadSuggestions();
+  }catch(error){
+    showToast('更新启动项失败。'+ipcErrorMessage(error),'danger');
+  }finally{
+    startupUpdates.delete(item);
+    const checkbox=document.querySelector(`#startup-content [data-startup-index="${cb.dataset.startupIndex}"]`);
+    if(checkbox){
+      checkbox.checked=item.enabled;
+      checkbox.disabled=false;
+      checkbox.closest('.startup-control').querySelector('[data-startup-status]').textContent=startupStatus(item.enabled);
+    }
+  }
+}
+let suggestionsRequest=0;
+async function loadSuggestions(){
+  const el=document.getElementById('sugg-content');
+  const request=++suggestionsRequest;
+  el.innerHTML=loading('正在检查本机 CPU、内存、运行进程与启动项…');
+  try{
+    const result=await invoke('sys:getOptimizationSuggestions');
+    if(request!==suggestionsRequest)return;
+    if(!result?.success||!Array.isArray(result.suggestions))throw new Error(result?.error||'无法读取优化建议。');
+    renderSuggestions(result.suggestions,result.unavailable||[]);
+  }catch(error){
+    if(request===suggestionsRequest)el.innerHTML=errorState('获取优化建议失败。'+ipcErrorMessage(error),'loadSuggestions');
+  }
+}
+function renderSuggestions(suggestions,unavailable){
+  const el=document.getElementById('sugg-content');
+  const warning=unavailable.length?`<div class="note-banner warning">暂时无法读取${escHtml(unavailable.join('、'))}。</div>`:'';
+  if(!suggestions.length){
+    el.innerHTML=warning+'<div class="note-banner">本次检查暂无优化建议。</div>';
+    return;
+  }
+  const icons={cpu:'⚙️',memory:'💾',process:'📊',startup:'🚀'};
+  const priorities={high:['b-red','高优先级'],medium:['b-orange','中优先级'],low:['b-blue','低优先级']};
+  el.innerHTML=`${warning}<div class="suggestion-list">${suggestions.map(item=>{
+    const [color,label]=priorities[item.severity];
+    const metrics=[Number.isFinite(item.cpuPct)?`CPU ${item.cpuPct.toFixed(1)}%`:'',
+      Number.isFinite(item.ramMB)?`内存 ${item.ramMB.toFixed(0)} MB`:''].filter(Boolean).join(' · ');
+    return `<div class="suggestion-card">
+      <div class="suggestion-icon" aria-hidden="true">${icons[item.category]}</div>
+      <div class="suggestion-body">
+        <div class="suggestion-title">${escHtml(item.name)} <span class="badge ${color}">${label}</span></div>
+        <div class="suggestion-desc">${escHtml(item.reason)}</div>
+        ${metrics?`<div class="suggestion-desc">${metrics}</div>`:''}
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+function switchPerfTab(btn,tab){
+  document.querySelectorAll('#page-perf .tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('#page-perf .tab-panel').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-'+tab).classList.add('active');
+}
+/* ===== CLEAN PAGE ===== */
+let _cleanItems=[];
+let cleanLoading=false, cleanRunning=false, cleanHasResult=false;
+async function loadClean(){
+  if(cleanLoading||cleanRunning||cleanHasResult)return;
+  const el=document.getElementById('clean-content');
+  cleanLoading=true;
+  el.innerHTML=loading('正在扫描垃圾文件…');
+  try{const items=await invoke('clean:scan');_cleanItems=items||[];renderClean();}
+  catch(error){el.innerHTML=errorState('扫描垃圾文件失败。'+ipcErrorMessage(error),'loadClean');}
+  finally{cleanLoading=false;}
+}
+function renderClean(){
+  const el=document.getElementById('clean-content');
+  if(!_cleanItems.length){el.innerHTML='<div class="note-banner">🎉 系统很干净，未发现垃圾文件。</div>';return;}
+  const totalBytes=_cleanItems.reduce((s,it)=>s+(it.bytes||0),0);
+  el.innerHTML=`
+    <div class="stat-grid mb-16">
+      <div class="stat-card"><div class="stat-label">待清理项目</div><div class="stat-value">${_cleanItems.length}</div></div>
+      <div class="stat-card"><div class="stat-label">可释放空间</div><div class="stat-value" style="color:var(--danger)">${formatSize(totalBytes)}</div></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <span class="text-sm text-2">选择要永久删除的项目</span>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-secondary btn-sm" onclick="document.querySelectorAll('.clean-chk').forEach(c=>c.checked=true)">全选</button>
+          <button class="btn btn-primary" onclick="executeClean()">立即清理</button>
+        </div>
+      </div>
+      ${_cleanItems.map((it,i)=>`
+        <div class="clean-item">
+          <input type="checkbox" class="clean-chk" data-id="${escHtml(it.id||String(i))}" checked>
+          <div class="clean-item-icon">${it.icon||'🗑️'}</div>
+          <div class="clean-item-info">
+            <div class="clean-item-name">${escHtml(it.name)}</div>
+            <div class="clean-item-desc">${escHtml(it.description||'')}</div>
+          </div>
+          <div class="clean-item-size">${formatSize(it.bytes)}</div>
+        </div>`).join('')}
+    </div>`;
+}
+async function executeClean(){
+  if(cleanLoading||cleanRunning)return;
+  const ids=[...document.querySelectorAll('.clean-chk:checked')].map(checkbox=>checkbox.dataset.id);
+  if(!ids.length){showToast('请先选择要清理的项目');return;}
+  if(!confirm('确定永久删除所选垃圾文件？此操作无法撤销。'))return;
+  const selected=_cleanItems.filter(item=>ids.includes(item.id));
+  const el=document.getElementById('clean-content');
+  cleanRunning=true;
+  el.innerHTML=`
+    <div class="card mb-16">
+      <div class="clean-progress-header">
+        <h2><span class="spinner" aria-hidden="true" data-clean-spinner></span><span aria-live="polite" data-clean-title>正在清理垃圾文件</span></h2>
+        <span class="text-sm text-2" data-clean-stage>0 / ${selected.length} 类</span>
+      </div>
+      <div class="progress-wrap clean-progress-track mb-8" role="progressbar" aria-label="垃圾清理进度" aria-valuenow="0" aria-valuemax="${selected.length}" aria-busy="true" data-clean-progress>
+        <div class="progress-bar" style="width:0%"></div>
+      </div>
+      <div class="text-sm text-2 mb-8" data-clean-totals>已删除 0 个文件</div>
+      <div class="clean-current-path text-xs text-3" data-clean-path>正在准备清理…</div>
+      <button type="button" class="btn btn-secondary btn-sm mt-8" data-clean-rescan hidden>重新扫描</button>
+    </div>
+    <div class="card clean-progress-list">
+      ${selected.map(item=>`<div class="clean-item">
+        <div class="clean-item-icon">${escHtml(item.icon||'🗑️')}</div>
+        <div class="clean-item-info"><div class="clean-item-name">${escHtml(item.name)}</div></div>
+        <span class="clean-category-status text-sm text-3" data-clean-category="${escHtml(item.id)}">等待清理</span>
+      </div>`).join('')}
+    </div>`;
+  const progress=el.querySelector('[data-clean-progress]');
+  const bar=progress.firstElementChild;
+  const stage=el.querySelector('[data-clean-stage]');
+  const pathLabel=el.querySelector('[data-clean-path]');
+  const totals=el.querySelector('[data-clean-totals]');
+  const title=el.querySelector('[data-clean-title]');
+  const rescan=el.querySelector('[data-clean-rescan]');
+  const statuses=new Map([...el.querySelectorAll('[data-clean-category]')].map(node=>[node.dataset.cleanCategory,node]));
+  const statusLabels={running:'正在清理',completed:'已处理',skipped:'有项目跳过',failed:'有项目未能清理'};
+  const showTotals=result=>{
+    const metrics=[`已删除 ${result.fileCount.toLocaleString('zh-CN')} 个文件`,`已清理 ${formatSize(result.freedBytes)}`];
+    if(result.recycleBinCleared)metrics.push('已清空回收站');
+    if(result.skippedCount)metrics.push(`已跳过 ${result.skippedCount.toLocaleString('zh-CN')} 项`);
+    if(result.failedCount)metrics.push(`${result.failedCount.toLocaleString('zh-CN')} 项未能清理`);
+    totals.textContent=metrics.join(' · ');
+  };
+  let unsubscribe;
+  try{
+    unsubscribe=window.api.on('clean:progress',update=>{
+      const {completedCategories,totalCategories,currentPath,categoryId,categoryResult}=update;
+      progress.setAttribute('aria-valuenow',String(completedCategories));
+      stage.textContent=`${completedCategories} / ${totalCategories} 类`;
+      bar.style.width=`${completedCategories/Math.max(1,totalCategories)*100}%`;
+      pathLabel.textContent=currentPath;
+      pathLabel.title=currentPath;
+      showTotals(update);
+      const status=statuses.get(categoryId);
+      const state=categoryResult||'running';
+      if(status&&status.dataset.state!==state){
+        status.dataset.state=state;
+        status.textContent=statusLabels[state];
+      }
+    });
+    const result=await invoke('clean:execute',{ids});
+    if(result?.error)throw new Error(result.error);
+    showTotals(result);
+    title.textContent=result.failedCount?'部分项目未能清理':'清理完成';
+    stage.textContent=`${selected.length} / ${selected.length} 类`;
+    progress.setAttribute('aria-valuenow',String(selected.length));
+    bar.style.width='100%';
+    bar.classList.add(result.failedCount?'warning':'success');
+    pathLabel.hidden=true;
+  }catch(error){
+    title.textContent='清理中断';
+    bar.classList.add('danger');
+    pathLabel.textContent=ipcErrorMessage(error);
+    pathLabel.title=pathLabel.textContent;
+  }finally{
+    unsubscribe?.();
+    cleanRunning=false;
+    cleanHasResult=true;
+    progress.removeAttribute('aria-busy');
+    el.querySelector('[data-clean-spinner]').hidden=true;
+    rescan.hidden=false;
+    rescan.addEventListener('click',()=>{
+      cleanHasResult=false;
+      loadClean();
+    });
+  }
+}
+/* ===== MIGRATE PAGE ===== */
+let migrationApps=[];
+let migrationBusy=false;
+let migrationLoading=false;
+let migrationPicking=false;
+const migrationBackupDialog=document.getElementById('migration-backup-dialog');
+const migrationBackupPath=document.getElementById('migration-backup-path');
+document.getElementById('open-migration-backup').addEventListener('click',()=>openFolder(migrationBackupPath.textContent));
+
+function showMigrationBackup(candidate,backupPath,doJunction){
+  migrationBackupPath.textContent=backupPath;
+  const instructions=document.getElementById('migration-backup-instructions');
+  const setup=doJunction?'':'将数据目录改为新路径，';
+  const backupFolder=backupPath.endsWith('.bak')?'.bak 备份文件夹':'备份文件夹';
+  instructions.textContent=`请重新打开 ${candidate.name}，${setup}确认软件和数据均正常后，再手动删除上方的 ${backupFolder}，释放系统盘空间。`;
+  migrationBackupDialog.showModal();
+}
+
+async function loadMigrate(){
+  if(migrationBusy||migrationLoading||migrationPicking)return;
+  const el=document.getElementById('migrate-content');
+  const refresh=document.getElementById('migrate-refresh');
+  migrationLoading=true;
+  refresh.disabled=true;
+  el.innerHTML=loading('正在检测本机数据目录并计算大小…');
+  try{
+    migrationApps=await invoke('migrate:listApps');
+    renderMigrate(migrationApps);
+  }catch(e){
+    el.innerHTML=errorState('目录检测失败。'+e.message,'loadMigrate');
+  }finally{
+    migrationLoading=false;
+    refresh.disabled=false;
+  }
+}
+function renderMigrate(apps){
+  const el=document.getElementById('migrate-content');
+  if(!apps.length){el.innerHTML='<div class="note-banner">未检测到系统盘上适合迁移的数据目录。</div>';return;}
+  el.innerHTML=`
+    <div class="note-banner">开始迁移前，请退出对应软件。</div>
+    <div class="card mb-16">
+      <div class="card-title">迁移选项</div>
+      <div class="settings-row">
+        <div class="settings-info"><div class="settings-label">保留原目录备份</div><div class="settings-desc">备份保留在系统盘，确认软件正常后可删除备份以释放空间</div></div>
+        <label class="switch"><input type="checkbox" id="mig-opt-backup" checked><span class="switch-track"></span></label>
+      </div>
+      <div class="settings-row">
+        <div class="settings-info"><div class="settings-label">创建目录联接 (Junction)</div><div class="settings-desc">启用后软件可沿用原路径。关闭后需在软件中设置新路径。</div></div>
+        <label class="switch"><input type="checkbox" id="mig-opt-junction" checked><span class="switch-track"></span></label>
+      </div>
+    </div>
+    ${apps.map((a,i)=>`
+      <div class="migrate-card">
+        <div class="migrate-card-header">
+          <div class="migrate-app-name">${escHtml(a.name)}</div>
+          <div class="migrate-app-size">迁移前 ${formatSize(a.bytes)}</div>
+        </div>
+        <div class="migrate-paths">
+          <div>
+            <span class="migrate-path-label">检测到的源目录</span>
+            <div class="path-box" title="${escHtml(a.sourcePath)}"><span>${escHtml(a.sourcePath)}</span></div>
+          </div>
+          <span aria-hidden="true">→</span>
+          <div>
+            <span class="migrate-path-label">迁移后的目录</span>
+            <button class="path-box migrate-target" id="mig-target-${i}" type="button" onclick="selectMigrateTarget(${i})">
+              <span id="mig-target-text-${i}">选择其他盘的目标位置…</span>
+            </button>
+          </div>
+        </div>
+        <div class="migrate-controls">
+          <div class="migrate-progress" id="mig-prog-${i}" role="status"></div>
+          <button class="btn btn-primary btn-sm" id="mig-start-${i}" type="button" onclick="startMigrate(${i})" disabled>迁移</button>
+        </div>
+      </div>`).join('')}`;
+}
+async function selectMigrateTarget(i){
+  const candidate=migrationApps[i];
+  if(!candidate||migrationBusy||migrationLoading||migrationPicking)return;
+  migrationPicking=true;
+  try{
+    const selection=await invoke('dialog:openDir',{key:candidate.key,sourcePath:candidate.sourcePath});
+    if(!selection)return;
+    if(selection.error)throw new Error(selection.error);
+    candidate.targetDirectory=selection.targetDirectory;
+    document.getElementById('mig-target-text-'+i).textContent=selection.targetPath;
+    document.getElementById('mig-target-'+i).title=selection.targetPath;
+    document.getElementById('mig-start-'+i).disabled=false;
+  }catch(e){
+    showToast(e.message,'warning');
+  }finally{
+    migrationPicking=false;
+  }
+}
+async function startMigrate(i){
+  const candidate=migrationApps[i];
+  if(!candidate?.targetDirectory||migrationBusy||migrationLoading||migrationPicking)return;
+  const doBackup=document.getElementById('mig-opt-backup').checked;
+  const doJunction=document.getElementById('mig-opt-junction').checked;
+  const progEl=document.getElementById('mig-prog-'+i);
+  const controls=[...document.querySelectorAll('#page-migrate button, #page-migrate input')];
+  migrationBusy=true;
+  controls.forEach(control=>control.disabled=true);
+  progEl.innerHTML='<div class="progress-wrap"><div class="progress-bar" style="width:0%"></div></div><div class="text-xs text-3">正在准备迁移…</div>';
+  const bar=progEl.firstElementChild.firstElementChild;
+  const message=progEl.lastElementChild;
+  const unsubscribe=window.api?.on('migrate:progress',progress=>{
+    bar.style.width=Math.max(0,Math.min(100,progress.pct||0))+'%';
+    message.textContent=progress.message||'正在迁移…';
+  });
+  let finished=false;
+  try{
+    const result=await invoke('migrate:start',{
+      key:candidate.key,sourcePath:candidate.sourcePath,targetDirectory:candidate.targetDirectory,doBackup,doJunction,
+    });
+    if(result?.cancelled){progEl.textContent='迁移已取消';return;}
+    if(!result?.success)throw new Error(result?.error||'迁移失败');
+    finished=true;
+    progEl.textContent=result.backupPath?`迁移完成。备份位置 ${result.backupPath}`:'迁移完成';
+    if(!doJunction)progEl.textContent+='。请在软件中将数据目录改为新路径。';
+    showToast(`${candidate.name}迁移完成`,'success');
+    if(result.backupPath)showMigrationBackup(candidate,result.backupPath,doJunction);
+  }catch(e){
+    progEl.textContent='迁移失败。'+e.message;
+    showToast('迁移失败','danger');
+  }finally{
+    unsubscribe?.();
+    migrationBusy=false;
+    if(finished)candidate.finished=true;
+    controls.forEach(control=>control.disabled=false);
+    migrationApps.forEach((app,index)=>{
+      document.getElementById('mig-start-'+index).disabled=!app.targetDirectory||app.finished;
+      document.getElementById('mig-target-'+index).disabled=!!app.finished;
+    });
+  }
+}
+/* ===== SETTINGS PAGE ===== */
+async function loadSettings(){
+  const el=document.getElementById('settings-content');
+  el.innerHTML=loading('正在加载设置…');
+  try{
+    const [settings,whitelist]=await Promise.all([
+      invoke('settings:getAll'),
+      invoke('whitelist:get')
+    ]);
+    renderSettings(settings||{},whitelist||[]);
+  }catch(e){el.innerHTML=errorState('加载失败: '+e.message,'loadSettings');}
+}
+function renderSettings(settings,whitelist){
+  const el=document.getElementById('settings-content');
+  const defs=[
+    {key:'autoScan',label:'自动定期扫描',desc:'每周自动扫描磁盘，给出清理建议'},
+    {key:'notifications',label:'低空间警告',desc:'磁盘可用空间低于 5GB 时发送通知'},
+    {key:'darkMode',label:'深色模式',desc:'自动跟随系统主题切换'},
+    {key:'safeDelete',label:'安全删除（移至回收站）',desc:'删除前先放入回收站，防止误删'},
+  ];
+  el.innerHTML=`
+    <div class="card mb-16">
+      <div class="card-title">常规设置</div>
+      ${defs.map(d=>`
+        <div class="settings-row">
+          <div class="settings-info"><div class="settings-label">${escHtml(d.label)}</div><div class="settings-desc">${escHtml(d.desc)}</div></div>
+          <label class="switch"><input type="checkbox" ${settings[d.key]?'checked':''} onchange="saveSetting('${d.key}',this.checked)"><span class="switch-track"></span></label>
+        </div>`).join('')}
+    </div>
+    <div class="card mb-16">
+      <div class="card-title">白名单（跳过清理的路径）</div>
+      <div id="whitelist-items">
+        ${whitelist.map((w,i)=>`
+          <div class="settings-row">
+            <div class="settings-label text-sm whitelist-entry">${escHtml(w.path||w)}</div>
+            <button class="btn btn-secondary btn-sm" onclick="removeWhitelist(${i})">删除</button>
+          </div>`).join('')}
+      </div>
+      <form class="whitelist-controls" onsubmit="event.preventDefault();addWhitelist()">
+        <input class="input" id="whitelist-input" aria-label="要加入白名单的路径" placeholder="输入或选择要排除的路径…">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="selectWhitelistDirectory(this)">选择目录</button>
+        <button type="submit" class="btn btn-secondary btn-sm">添加</button>
+      </form>
+    </div>`;
+  window._whitelist=whitelist;
+}
+async function saveSetting(key,value){
+  try{await invoke('settings:set',{key,value});if(key==='darkMode')document.documentElement.classList.toggle('dark',value);}
+  catch(e){showToast('保存失败: '+e.message,'danger');}
+}
+async function selectWhitelistDirectory(button){
+  const input=document.getElementById('whitelist-input');
+  button.disabled=true;
+  try{
+    const directory=await invoke('dialog:openDir',{purpose:'whitelist'});
+    if(typeof directory==='string'&&input.isConnected)input.value=directory;
+  }catch(error){
+    showToast('选择目录失败。'+ipcErrorMessage(error),'danger');
+  }finally{
+    button.disabled=false;
+  }
+}
+async function addWhitelist(){
+  const input=document.getElementById('whitelist-input');
+  const path=input?.value?.trim();
+  if(!path)return;
+  try{
+    const result=await invoke('whitelist:add',{path});
+    if(result?.success===false)throw new Error(result.error);
+    showToast('已添加到白名单','success');
+    loadSettings();
+  }
+  catch(e){showToast('添加失败: '+e.message,'danger');}
+}
+async function removeWhitelist(i){
+  const item=window._whitelist?.[i];
+  if(!item)return;
+  try{
+    const result=await invoke('whitelist:remove',{path:item.path||item});
+    if(result?.success===false)throw new Error(result.error);
+    showToast('已从白名单移除','success');
+    loadSettings();
+  }
+  catch(e){showToast('删除失败: '+e.message,'danger');}
+}
+/* ===== GLOBAL EVENTS ===== */
+if(window.api?.on){
+  window.api.on('theme:change',({dark})=>{document.documentElement.classList.toggle('dark',dark);});
+  window.api.on('disk:lowAlert',({freeGB})=>{showToast('⚠️ C盘剩余空间不足 '+freeGB+' GB，建议立即清理！','warning');});
+}
+/* ===== INIT ===== */
+invoke('app:getVersion').then(version=>{
+  if(typeof version==='string')document.getElementById('app-version').textContent='v'+version+' · ClearDrive';
+}).catch(()=>{});
+loadDashboard();
+</script>
+</body>
+</html>
